@@ -5,6 +5,7 @@
 
 var FAST = /[?&]fast=1/.test(location.search);   // 점검용: 연출 시간을 줄인다
 var KEY = 'discoveryLab.v2';
+var slot = DiscoveryReplay.latestSlot(KEY);
 function ms(n) { return FAST ? 15 : n; }
 function $(s) { return document.querySelector(s); }
 function now() { return new Date().toISOString(); }
@@ -26,7 +27,7 @@ var DEFAULTS = {
 /* 법칙은 "필요한 조건이 모두 맞으면 빛난다"는 한 가지 모양뿐이다 (조건 1~3개의 동시 충족).
    law: 조건마다 필요한 값(0 또는 1), 또는 ANY(상관없음).
    single: true 이면 "필요한 조건은 딱 하나"라고 미리 알려 주고, 후보도 조건 하나짜리로 한정한다. */
-var ORES = [
+var BASE_ORES = [
   { id: 'ore1', conds: ['light', 'temp'],         law: { light: ANY, temp: 1 },          single: true, art: 'a', hue: 0 },
   { id: 'ore2', conds: ['light', 'temp', 'wind'], law: { light: 1, temp: ANY, wind: ANY },             art: 'b', hue: 0 },
   { id: 'ore3', conds: ['light', 'temp', 'wind'], law: { light: ANY, temp: ANY, wind: 1 },             art: 'a', hue: 70 },
@@ -81,18 +82,34 @@ function newOreLog(ore, i) {
   return { id: ore.id, found: false, law: null, energy: maxEnergy(i), records: [], mustExperiment: false,
            experiments: [], submissions: [], hintLevel: 0, hints: [], energyDepletions: 0, recharges: 0, firstSubmitSuccessNoHint: null };
 }
-function newRun() { return { fmt: 5, id: Date.now(), startedAt: now(), lastAt: now(), oreIdx: 0, finished: false, ores: ORES.map(newOreLog) }; }
+function oresFor(run) {
+  return BASE_ORES.map((ore, i) => ({ ...ore, law: run.laws ? run.laws[i] : ore.law }));
+}
+function newRun(previous) {
+  var last = previous && oresFor(previous);
+  var used = new Set();
+  var laws = BASE_ORES.map(function (ore, i) {
+    function signature(law) { return needed(ore, law).map(k => k + law[k]).join('/'); }
+    var options = allLaws(ore).filter(law => needed(ore, law).length === needed(ore, ore.law).length &&
+      (!last || !lawEq(ore, law, last[i].law)) && !used.has(signature(law)));
+    var law = DiscoveryReplay.pick(options);
+    used.add(signature(law));
+    return law;
+  });
+  return { fmt: 5, id: Date.now(), startedAt: now(), lastAt: now(), oreIdx: 0, finished: false, laws, ores: BASE_ORES.map(newOreLog) };
+}
 function cfg() { return (S && S.config && S.config.kind === 'lives') ? S.config : DEFAULTS; }
 function maxEnergy(i) { var e = cfg().energy; return (e && e[i] > 0) ? e[i] : DEFAULTS.energy[i]; }
 function failCost() { var c = cfg().failCost; return c >= 0 ? c : DEFAULTS.failCost; }
 function load() {
-  try { var s = JSON.parse(localStorage.getItem(KEY)); if (s && s.v === 2 && s.run && s.run.ores) return s; } catch (e) {}
+  try { var s = slot.read(); if (s && s.v === 2 && s.run && s.run.ores) return s; } catch (e) {}
   return null;
 }
-var S = load();
-if (!S) { S = { v: 2, history: [], sound: true }; S.run = newRun(); }
-if (S.run.fmt !== 5) { S.history.push(S.run); S.run = newRun(); }   // 예전 형식의 진행 기록은 보관하고 새로 시작한다
-function save() { S.run.lastAt = now(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+var S = load() || { v: 2, history: [], sound: true };
+if (!S.run || S.run.fmt !== 5) { S.run = newRun(); slot.write(S); }
+var ORES = oresFor(S.run);
+if (S.history.length) { S.history = []; slot.write(S, true); }
+function save(replacing) { S.run.lastAt = now(); slot.write(S, replacing); }
 
 /* ───────── 효과음 (파일 없이 브라우저에서 바로 만든다. 소리를 못 내는 기기에서는 조용히 넘어간다) ───────── */
 var actx = null;
@@ -173,10 +190,10 @@ document.addEventListener('click', function (e) {
 });
 G.restart = function () {
   modal.hidden = false;
-  modal.innerHTML = '<div class="sheet"><p class="sentence">처음부터 다시 할까?</p><div class="actions"><button class="big alt" data-act="rno">아니</button><button class="big" data-act="ryes">응, 처음부터</button></div></div>';
+  modal.innerHTML = '<div class="sheet"><p class="sentence">새 광석을 연구할까?</p><p class="sub">빛나는 법칙이 달라져요. 이전 플레이 기록은 지워져요.</p><div class="actions"><button class="big alt" data-act="rno">취소</button><button class="big" data-act="ryes">새 문제로 시작</button></div></div>';
   var keep = H;
   H = { rno: function () { modal.hidden = true; modal.innerHTML = ''; H = keep; },
-        ryes: function () { S.history.push(S.run); S.run = newRun(); save(); modal.hidden = true; modal.innerHTML = ''; resetUi(); drawLab(); } };
+        ryes: function () { S.run = newRun(S.run); ORES = oresFor(S.run); save(true); modal.hidden = true; modal.innerHTML = ''; resetUi(); drawLab(); } };
 };
 G.sound = function () { S.sound = !S.sound; sndIcon(); save(); if (S.sound) sfx.pick(); };
 function sndIcon() { $('#snd').classList.toggle('off', !S.sound); $('#snd').textContent = S.sound ? '🔊' : '🔇'; }
@@ -209,6 +226,7 @@ function benchHTML(ore, sel, st) {
     '<div class="resTag">' + (st === 'lit' ? '✨ 빛남!' : st === 'dark' ? '안 빛남' : '') + '</div></div>';
 }
 function drawLab() {
+  $('#restart').disabled = ui.busy;
   drawTop();
   if (S.run.finished) { drawFinale(); return; }
   var c = cur(), ore = c.ore, L = c.log, sel = ui.sel, maxE = maxEnergy(S.run.oreIdx);
@@ -255,6 +273,7 @@ var labHandlers = {
     if (!ore.conds.every(function (k) { return ui.sel[k] != null; })) return;
     ui.busy = true; ui.st = 'run'; ui.hlRows = []; ui.suggest = null; ui.hintMsg = ''; ui.note = ''; sfx.charge(); drawLab();
     setTimeout(function () {
+      if (cur().log !== L) return;
       var vals = {}; ore.conds.forEach(function (k) { vals[k] = ui.sel[k]; });
       var r = glows(ore, vals);
       var mine = L.records.filter(function (x) { return !x.verify; }), prev = mine[mine.length - 1];
@@ -392,6 +411,7 @@ function submitLaw(law) {
   if (!tests.length) { setTimeout(sfx.lose, ms(600)); return; }
   (function step() {
     setTimeout(function () {
+      if (cur().log !== L) return;
       shown++; var t = tests[shown - 1];
       (t.predicted === t.actual ? sfx.ok : sfx.bad)(); draw();
       if (shown < tests.length) step(); else setTimeout(success ? sfx.win : sfx.lose, ms(450));
@@ -403,7 +423,7 @@ function drawFinale() {
   stage.innerHTML = '<div class="finale"><p class="bigEmoji">🎉</p><h2>법칙 ' + S.run.ores.filter(function (L) { return L.law; }).length + '개 발견!</h2>' +
     S.run.ores.map(function (L, i) { return L.law ? '<p class="found">◆ ' + (i + 1) + ' — ' + lawText(L.law, ORES[i]) + '</p>' : ''; }).join('') +
     '<div class="actions"><button class="big alt" data-act="again">처음부터 다시</button></div></div>';
-  H = { again: function () { S.history.push(S.run); S.run = newRun(); save(); resetUi(); drawLab(); } };
+  H = { again: G.restart };
 }
 
 /* ───────── 보호자 화면 (기록은 여기에만 보인다) ───────── */
@@ -447,7 +467,7 @@ function showReport() {
     '<p class="small">아이가 실제로 한 행동만 적습니다. 점수나 등급이 아니며, 한 번의 플레이로 능력을 단정할 수 없습니다. “증거 충분”은 제출하던 때의 기록만으로 가능한 법칙이 하나로 좁혀졌다는 뜻입니다. 법칙을 맞혔어도 증거가 부족하면 “연구 성공”이 아니라 “증거 부족”으로 남습니다.</p>' +
     '<button class="pbtn" data-act="pdown">기록 내려받기 (JSON)</button><button class="pbtn warn" data-act="pwipe">기록 지우기</button><button class="pbtn gray" data-act="pclose">닫기</button>' +
     '<table><tr><th>시작</th><td>' + when(run.startedAt) + '</td></tr><tr><th>마지막 활동</th><td>' + when(run.lastAt) + '</td></tr>' +
-    '<tr><th>광석 ' + ORES.length + '개 모두 발견</th><td>' + (run.finished ? '예' : '아니요') + '</td></tr><tr><th>이전 플레이</th><td>' + S.history.length + '회 (내려받기 파일에 포함)</td></tr></table>' +
+    '<tr><th>광석 ' + ORES.length + '개 모두 발견</th><td>' + (run.finished ? '예' : '아니요') + '</td></tr></table>' +
     '<h2>생명 설정 <span class="small">해 보면서 조정하세요. 저장하면 아직 못 찾은 광석의 생명이 새 값으로 채워집니다.</span></h2>' +
     '<p>' + ORES.map(function (o, i) { return '광석 ' + (i + 1) + ' <input class="cfgE" type="number" min="1" max="20" value="' + maxEnergy(i) + '"> '; }).join('') +
     ' 제출이 틀렸을 때 줄어드는 생명 <input id="cfgC" type="number" min="0" max="10" value="' + failCost() + '"> ' +
@@ -476,13 +496,14 @@ G.pdown = function () {
 };
 G.pwipe = function () {
   if (!confirm('이 기기에 저장된 플레이 기록을 모두 지울까요? 되돌릴 수 없습니다.')) return;
-  try { localStorage.removeItem(KEY); localStorage.removeItem('discoveryLab.v1'); } catch (e) {}
+  try { slot.clear(); localStorage.removeItem('discoveryLab.v1'); } catch (e) {}
   S = { v: 2, history: [], sound: S.sound, config: S.config }; S.run = newRun();
+  ORES = oresFor(S.run);
   G.pclose(); resetUi(); drawLab();
 };
 
 /* ───────── 시작 ───────── */
-window.DL = { ANY: ANY, allLaws: allLaws, lawEq: lawEq, judge: judge, maxEnergy: maxEnergy, failCost: failCost, ORES: ORES, CONDS: CONDS, glows: glows, combos: combos, consistentLaws: consistentLaws, pickTests: pickTests, state: function () { return S; } };
+window.DL = { ANY: ANY, allLaws: allLaws, lawEq: lawEq, judge: judge, maxEnergy: maxEnergy, failCost: failCost, get ORES() { return ORES; }, CONDS: CONDS, glows: glows, combos: combos, consistentLaws: consistentLaws, pickTests: pickTests, state: function () { return S; } };
 sndIcon(); resetUi();
 loadArt(function () {
   if (art('bg_lab')) { document.body.style.backgroundImage = 'linear-gradient(#0b1230b3, #0b1230d9), url("' + art('bg_lab') + '")'; document.body.classList.add('artBg'); }

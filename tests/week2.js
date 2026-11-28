@@ -200,7 +200,7 @@ const other = (i) => i.parts.filter(p => p !== i.fault);
   await page.evaluate(() => localStorage.setItem('discoveryLab.v2', '{"keep":"week1"}'));
   await page.click('#restart'); await tap(page, '#modal [data-act=ryes]');
   i = await info(page);
-  ok(i.level === 0 && i.view === 'play' && !i.levelsDone[0] && await page.evaluate(() => RL.state().history.length === 1), '"처음부터": LEVEL 1로 돌아가고 이전 기록은 보관됨');
+  ok(i.level === 0 && i.view === 'play' && !i.levelsDone[0] && await page.evaluate(() => RL.state().history.length === 0), '"처음부터": LEVEL 1로 돌아가고 새 플레이만 보관됨');
   page.on('dialog', d => d.accept());
   await page.click('#gear'); { const [x, y] = (await page.textContent('#overlay b')).match(/\d+/g).map(Number); await page.fill('#gateIn', String(x + y)); await page.click('[data-act=gateOk]'); }
   await page.click('[data-act=pwipe]');

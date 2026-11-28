@@ -8,13 +8,14 @@
 var FAST = /[?&]fast=1/.test(location.search);   // 점검용: 연출 시간을 줄인다
 var KEY = 'discoveryLab.week3.v1';               // 1·2주차와 분리
 var LIVES = 3;
+var slot = DiscoveryReplay.latestSlot(KEY);
 function ms(n) { return FAST ? 12 : n; }
 function $(s) { return document.querySelector(s); }
 function now() { return new Date().toISOString(); }
 
 /* ───────── 식물 (가상의 교육용 식물. 수확량 표는 개발자 전용이며 화면에 미리 보여 주지 않는다) ───────── */
 var WATERS = [50, 100, 150], LIGHTS = [4, 8], SAME = 'same';
-var PLANTS = [
+var BASE_PLANTS = [
   { id: 'lumi', name: '루미베리', model: 'single',            // 물 하나만. 적정량 발견
     yields: { '50': 2, '100': 6, '150': 4 }, answer: { water: 100 } },
   { id: 'crystal', name: '크리스탈 프루트', model: 'additive',  // 물과 조명이 따로따로 영향을 준다
@@ -92,10 +93,45 @@ function newPlantLog(p) {
   return { id: p.id, model: p.model, found: false, startedAt: null, endedAt: null, lives: LIVES, mustExperiment: false,
            records: [], experiments: [], submissions: [], hintLevel: 0, hints: [], lifeDepletions: 0, recharges: 0 };
 }
-function newRun() { return { fmt: 1, id: Date.now(), startedAt: now(), lastAt: now(), plant: 0, view: 'play', plants: PLANTS.map(newPlantLog) }; }
-function load() { try { var s = JSON.parse(localStorage.getItem(KEY)); if (s && s.v === 1 && s.run && s.run.fmt === 1) return s; } catch (e) {} return null; }
-var S = load() || { v: 1, sound: true, history: [], run: newRun() };
-function save() { S.run.lastAt = now(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+function plantsFor(run) {
+  return BASE_PLANTS.map((plant, i) => run.recipes ? { ...plant, ...run.recipes[i] } : plant);
+}
+function plantRecipes(plant, waterOrders) {
+  return waterOrders.flatMap(waters => {
+    const water = original => waters[WATERS.indexOf(original)];
+    return (hasLight(plant) ? [LIGHTS, LIGHTS.slice().reverse()] : [LIGHTS]).map(lights => {
+      const light = original => lights[LIGHTS.indexOf(original)];
+      const yields = {};
+      for (const c of allConds(plant)) {
+        yields[keyOf(plant, { water: water(c.water), light: light(c.light) })] = yieldOf(plant, c);
+      }
+      const base = plant.answer;
+      let answer;
+      if (plant.model === 'interaction') {
+        answer = { ['w' + light(4)]: water(base.w4), ['w' + light(8)]: water(base.w8) };
+      } else {
+        answer = { water: water(base.water) };
+        if (hasLight(plant)) answer.light = base.light === SAME ? SAME : light(base.light);
+      }
+      return { yields, answer };
+    });
+  });
+}
+function newRun(previous) {
+  const last = previous && plantsFor(previous);
+  const orders = DiscoveryReplay.permutations(WATERS);
+  // 세 기본 식물의 적정량을 서로 다르게 배정한다. 직전 회차와도 각각 다르다.
+  const bestWaters = DiscoveryReplay.pick(orders.filter(order => !last || order.every((w, i) => w !== last[i].answer.water)));
+  const recipes = BASE_PLANTS.map((p, i) => DiscoveryReplay.pick(plantRecipes(p, orders).filter(recipe =>
+    p.model === 'interaction' ? !last || !answerEq(p, recipe.answer, last[i].answer) : recipe.answer.water === bestWaters[i])));
+  return { fmt: 1, id: Date.now(), startedAt: now(), lastAt: now(), plant: 0, view: 'play', recipes, plants: BASE_PLANTS.map(newPlantLog) };
+}
+function load() { try { var s = slot.read(); if (s && s.v === 1 && s.run && s.run.fmt === 1) return s; } catch (e) {} return null; }
+var S = load() || { v: 1, sound: true, history: [], run: null };
+if (!S.run) { S.run = newRun(); slot.write(S); }
+var PLANTS = plantsFor(S.run);
+if (S.history.length) { S.history = []; slot.write(S, true); }
+function save(replacing) { S.run.lastAt = now(); slot.write(S, replacing); }
 function cur() { return { p: PLANTS[S.run.plant], L: S.run.plants[S.run.plant] }; }
 function basicsDone() { return S.run.plants.slice(0, 3).every(function (L) { return L.found; }); }
 
@@ -193,10 +229,10 @@ function sndIcon() { $('#snd').classList.toggle('off', !S.sound); $('#snd').text
 function closeModal() { modal.hidden = true; modal.innerHTML = ''; }
 G.restart = function () {
   modal.hidden = false;
-  modal.innerHTML = '<div class="sheet"><p class="sentence">처음부터 다시 할까?</p><div class="actions"><button class="big alt" data-act="rno">아니</button><button class="big" data-act="ryes">응, 처음부터</button></div></div>';
+  modal.innerHTML = '<div class="sheet"><p class="sentence">새 씨앗을 연구할까?</p><p class="sub">가장 잘 자라는 조건이 달라져요. 이전 플레이 기록은 지워져요.</p><div class="actions"><button class="big alt" data-act="rno">취소</button><button class="big" data-act="ryes">새 문제로 시작</button></div></div>';
   var keep = H;
   H = { rno: function () { closeModal(); H = keep; },
-        ryes: function () { S.history.push(S.run); S.run = newRun(); save(); closeModal(); resetUi(); draw(); } };
+        ryes: function () { S.run = newRun(S.run); PLANTS = plantsFor(S.run); save(true); closeModal(); resetUi(); draw(); } };
 };
 
 var ui = null, growTimers = [];
@@ -222,6 +258,7 @@ function premiseHTML(p) {
   return base;
 }
 function drawPlay() {
+  $('#restart').disabled = ui.busy;
   var c = cur(), p = c.p, L = c.L, sel = ui.sel;
   if (!L.startedAt) { L.startedAt = now(); save(); }
   var ready = sel.water != null && (!hasLight(p) || sel.light != null);
@@ -465,7 +502,7 @@ function showReport() {
     '<button class="pbtn" data-act="pdown">기록 내려받기 (JSON)</button><button class="pbtn warn" data-act="pwipe">3주차 기록 지우기</button><button class="pbtn gray" data-act="pclose">닫기</button>' +
     '<table><tr><th>시작</th><td>' + when(r.startedAt) + '</td></tr><tr><th>마지막 활동</th><td>' + when(r.lastAt) + '</td></tr>' +
     '<tr><th>필수 식물 3종 완료</th><td>' + (basicsDone() ? '예' : '아니요 (' + r.plants.slice(0, 3).filter(function (L) { return L.found; }).length + ' / 3)') + '</td></tr>' +
-    '<tr><th>이전 플레이</th><td>' + S.history.length + '회 (내려받기 파일에 포함)</td></tr></table>' +
+    '</table>' +
     PLANTS.map(function (p, i) { return plantReport(p, r.plants[i], (p.bonus ? '심화(선택) · ' : '식물 ' + (i + 1) + '호 · ') + p.name); }).join('') +
     '<p class="small">기록은 이 기기의 이 브라우저에만 저장됩니다.</p></div>';
 }
@@ -481,13 +518,14 @@ G.pdown = function () {
 };
 G.pwipe = function () {
   if (!confirm('이 기기에 저장된 3주차 플레이 기록을 모두 지울까요? 되돌릴 수 없습니다. (1·2주차 기록은 지워지지 않습니다.)')) return;
-  try { localStorage.removeItem(KEY); } catch (e) {}
+  try { slot.clear(); } catch (e) {}
   S = { v: 1, sound: S.sound, history: [], run: newRun() };
+  PLANTS = plantsFor(S.run);
   G.pclose(); resetUi(); draw();
 };
 
 /* ───────── 시작 ───────── */
-window.GH = { PLANTS: PLANTS, WATERS: WATERS, LIGHTS: LIGHTS, SAME: SAME, KEY: KEY, yieldOf: yieldOf, allConds: allConds, evidence: evidence, judge: judge, suggest: suggest,
+window.GH = { get PLANTS() { return PLANTS; }, WATERS: WATERS, LIGHTS: LIGHTS, SAME: SAME, KEY: KEY, yieldOf: yieldOf, allConds: allConds, evidence: evidence, judge: judge, suggest: suggest,
               LACK_TEXT: LACK_TEXT, maxYield: maxYield, state: function () { return S; } };
 sndIcon(); resetUi();
 loadArt(function () {

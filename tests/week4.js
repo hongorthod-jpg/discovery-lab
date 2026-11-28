@@ -120,6 +120,10 @@ test('어긋난 줄만 반례다. 식물은 주장한 양보다 많은 수확을
 });
 
 const S = require('../week4/session.js');
+function originalRun() {
+  const log = S.newLog(D.reports[0]);
+  return { version: 1, startedAt: log.startedAt, sound: true, view: 'review', logs: [log] };
+}
 const plan = {
   2: ore('빨강', '높음'), 4: { parts: ['배터리', '센서'] }, 5: { water: 150 }, 8: ore('파랑', '낮음', '강함')
 };
@@ -135,7 +139,7 @@ function solve(log) {
 }
 
 test('아홉 보고서의 완주와 보호자 집계, 시각, 도장, 기록 스냅샷', () => {
-  const run = S.newRun();
+  const run = originalRun();
   for (const r of D.reports) {
     const log = S.current(run);
     assert.equal(log.id, r.id);
@@ -165,7 +169,7 @@ test('아홉 보고서의 완주와 보호자 집계, 시각, 도장, 기록 스
 
 for (const choice of Object.keys(E.stamps)) {
   test('한 도장만 누르는 경로는 완주할 수 없다 · ' + E.stamps[choice], () => {
-    const run = S.newRun();
+    const run = originalRun();
     for (let i = 0; i < 48; i++) {
       const log = S.current(run);
       if (!log.lives) S.refill(log);
@@ -181,7 +185,7 @@ for (const choice of Object.keys(E.stamps)) {
 }
 
 test('첫 판정 오답을 고쳐도 최초 기록은 보존되고 힌트 없이 완료한 수와 구별된다', () => {
-  const run = S.newRun(), log = S.current(run);
+  const run = originalRun(), log = S.current(run);
   assert.equal(S.stamp(log, 'open').correct, false);
   assert.equal(log.lives, 2);
   assert.equal(log.notice, S.feedback.open);
@@ -201,7 +205,7 @@ test('첫 판정 오답을 고쳐도 최초 기록은 보존되고 힌트 없이
 });
 
 test('반례 오답만 차감하며, 소진·충전·재선택 뒤에도 모은 증거를 잃지 않는다', () => {
-  const run = S.newRun(); solve(S.current(run)); S.next(run);
+  const run = originalRun(); solve(S.current(run)); S.next(run);
   const log = S.current(run);
   S.stamp(log, 'open');
   S.experiment(log, plan[2]);
@@ -275,7 +279,7 @@ test('각 보고서의 모든 유효한 장치 입력은 그 결과만으로 재
 });
 
 test('수동 힌트의 단계·시각과 최초 판정 전후를 구별한다', () => {
-  const run = S.newRun(), first = S.current(run);
+  const run = originalRun(), first = S.current(run);
   assert.deepEqual(first.hints, []);
   S.hint(first); S.hint(first); S.hint(first);
   solve(first); S.next(run);

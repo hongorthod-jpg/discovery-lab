@@ -1,5 +1,5 @@
 /* 버튼으로 가능한 행동과 그때 보였던 증거를 한 번에 기록한다. */
-const Week4Session = ((D, E) => {
+const Week4Session = ((D, E, Variants) => {
   'use strict';
   const KEY = 'discoveryLab.week4.v1';
   const LIVES = 3;
@@ -24,13 +24,15 @@ const Week4Session = ((D, E) => {
     };
   }
 
-  function newRun() {
+  function reportsFor(run) { return run?.deck?.reports || D.reports; }
+  function newRun(previous) {
     const at = now();
-    return { version: 1, startedAt: at, sound: true, view: 'review', logs: [newLog(D.reports[0], at)] };
+    const deck = Variants.generate(previous && reportsFor(previous));
+    return { version: 1, startedAt: at, sound: true, view: 'review', deck, logs: [newLog(deck.reports[0], at)] };
   }
 
   function current(run) { return run.logs[run.logs.length - 1]; }
-  function definition(log) { return D.reports.find(r => r.id === log.id); }
+  function definition(log, run) { return reportsFor(run)[log.id - 1]; }
 
   function finish(log, verdict, at) {
     log.phase = 'complete';
@@ -46,9 +48,9 @@ const Week4Session = ((D, E) => {
     log.notice = notice;
   }
 
-  function stamp(log, choice) {
+  function stamp(log, choice, run) {
     if (log.phase !== 'stamp' || !log.lives || !Object.hasOwn(E.stamps, choice)) return;
-    const correctVerdict = E.assess(definition(log), log.records).verdict;
+    const correctVerdict = E.assess(definition(log, run), log.records).verdict;
     const event = {
       at: now(), records: copy(log.records), choice, correctVerdict, correct: choice === correctVerdict,
       usedHint: log.hints.length > 0
@@ -66,11 +68,11 @@ const Week4Session = ((D, E) => {
     return event;
   }
 
-  function counter(log, index) {
+  function counter(log, index, run) {
     if (log.phase !== 'counter' || !log.lives || !log.records[index]) return;
     const event = {
       at: now(), rowNumber: index + 1, row: copy(log.records[index]),
-      correct: E.isCounterexample(definition(log), log.records, index)
+      correct: E.isCounterexample(definition(log, run), log.records, index)
     };
     log.counterexamples.push(event);
     if (event.correct) finish(log, 'refute', event.at);
@@ -78,15 +80,15 @@ const Week4Session = ((D, E) => {
     return event;
   }
 
-  function experiment(log, selection) {
+  function experiment(log, selection, run) {
     if (log.phase !== 'experiment') return;
-    const report = definition(log), input = E.normalize(report, selection);
+    const report = definition(log, run), input = E.normalize(report, selection);
     if (!input) return;
     const before = E.assess(report, log.records);
     const decisiveByDesign = E.decisiveDesign(report, log.records, input);
     const previous = log.records.find(row => E.sameInput(report, row.input, input));
     // 실제 장치에 접근하는 지점은 이곳뿐이다. 관측을 얻은 뒤 전체 기록을 다시 판정한다.
-    const result = E.predict(report, D.worlds[report.id], input);
+    const result = E.predict(report, (run?.deck?.worlds || D.worlds)[report.id], input);
     const records = previous ? log.records : [...log.records, { input, result }];
     const after = E.assess(report, records);
     const event = {
@@ -117,13 +119,14 @@ const Week4Session = ((D, E) => {
 
   function next(run) {
     if (!current(run).completed || run.view === 'archive') return;
-    if (run.logs.length === D.reports.length) run.view = 'archive';
-    else run.logs.push(newLog(D.reports[run.logs.length]));
+    const reports = reportsFor(run);
+    if (run.logs.length === reports.length) run.view = 'archive';
+    else run.logs.push(newLog(reports[run.logs.length]));
   }
 
   function summarize(run) {
     const firstByVerdict = Object.fromEntries(Object.keys(E.stamps).map(key => [key, { correct: 0, total: 0 }]));
-    for (const r of D.reports) firstByVerdict[E.assess(r, r.records).verdict].total++;
+    for (const r of reportsFor(run)) firstByVerdict[E.assess(r, r.records).verdict].total++;
     const summary = {
       firstByVerdict, completed: 0, experiments: 0, decisiveDesigns: 0, resolvedExperiments: 0,
       repeats: 0, correctCounters: 0, withoutHints: 0, firstCorrectCompleted: 0
@@ -148,7 +151,8 @@ const Week4Session = ((D, E) => {
   function exportRun(run) {
     const logs = run.logs.map(log => {
       const { selection, notice, ...facts } = log;
-      return { ...facts, firstJudgment: log.attempts[0] || null,
+      const r = definition(log, run);
+      return { ...facts, researcher: D.researchers[r.author], voice: r.voice || null, firstJudgment: log.attempts[0] || null,
         judgmentCount: log.attempts.length, experimentCount: log.experiments.length };
     });
     return { week: 4, version: 1, exportedAt: now(), startedAt: run.startedAt,
@@ -156,7 +160,8 @@ const Week4Session = ((D, E) => {
       verdictLabels: E.stamps, summary: summarize(run), reports: logs };
   }
 
-  return { KEY, LIVES, feedback, newLog, newRun, current, definition, stamp, counter, experiment, hint, refill, next, summarize, exportRun };
+  return { KEY, LIVES, feedback, newLog, newRun, current, reportsFor, definition, stamp, counter, experiment, hint, refill, next, summarize, exportRun };
 })(typeof module === 'undefined' ? Week4Data : require('./reports.js'),
-   typeof module === 'undefined' ? Week4Engine : require('./engine.js'));
+   typeof module === 'undefined' ? Week4Engine : require('./engine.js'),
+   typeof module === 'undefined' ? Week4Variants : require('./variants.js'));
 if (typeof module !== 'undefined') module.exports = Week4Session;

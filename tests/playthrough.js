@@ -71,7 +71,18 @@ const L3 = (l, t, w) => ({ light: l, temp: t, wind: w });
   const errors = [];
   const fresh = async (opt, init) => { const c = await browser.newContext(Object.assign({ reducedMotion: 'reduce', viewport: { width: 1024, height: 768 } }, opt || {})); const p = await c.newPage();
     p.on('pageerror', e => errors.push(e.message)); p.on('console', m => m.type() === 'error' && !/Failed to load resource/.test(m.text()) && errors.push(m.text()));
-    if (init) await p.addInitScript(init); await p.goto(URL); await p.waitForSelector('#goal'); return p; };
+    if (init) await p.addInitScript(init);
+    await p.goto(URL); await p.waitForSelector('#goal');
+    if (!init) {
+      // 고정 사례로 작성된 수업의 회귀 점검은 문제 묶음 필드가 없던 배포 버전의 저장본으로 이어 한다.
+      await p.evaluate(() => {
+        const saved = JSON.parse(localStorage.getItem('discoveryLab.v2'));
+        delete saved.run.laws;
+        localStorage.setItem('discoveryLab.v2', JSON.stringify(saved));
+      });
+      await p.reload(); await p.waitForSelector('#goal');
+    }
+    return p; };
   const goOre = async (p, i) => { await p.evaluate((i) => { const s = DL.state(); s.run.oreIdx = i; localStorage.setItem('discoveryLab.v2', JSON.stringify(s)); }, i); await p.reload(); await p.waitForSelector('#goal'); };
 
   console.log('규칙');
@@ -165,7 +176,7 @@ const L3 = (l, t, w) => ({ light: l, temp: t, wind: w });
   ok((await st(page)).finished === true, '"처음부터"를 눌러도 "아니"를 고르면 그대로');
   await page.click('#restart'); await tap(page, '#modal [data-act=ryes]');
   const rs = await page.evaluate(() => { const s = DL.state(); return { idx: s.run.oreIdx, fin: s.run.finished, exps: s.run.ores[0].experiments.length, hist: s.history.length }; });
-  ok(rs.idx === 0 && !rs.fin && rs.exps === 0 && rs.hist === 1 && (await page.innerText('#goal')).includes('미지의 광석 01'), '"처음부터": 광석 1로 돌아가고, 이전 기록은 보호자용으로 보관됨');
+  ok(rs.idx === 0 && !rs.fin && rs.exps === 0 && rs.hist === 0 && (await page.innerText('#goal')).includes('미지의 광석 01'), '"처음부터": 광석 1로 돌아가고, 보호자 기록은 새 플레이 한 번만 남음');
   // 에너지 설정
   const sum = await gate(page); await page.fill('#gateIn', String(sum)); await page.click('[data-act=gateOk]');
   ok((await page.$$('.cfgE')).length === 4, '보호자 화면: 광석 4개의 생명 설정');

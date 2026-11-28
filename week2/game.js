@@ -7,6 +7,7 @@
 
 var FAST = /[?&]fast=1/.test(location.search);   // 점검용: 연출 시간을 줄인다
 var KEY = 'discoveryLab.week2.v1';               // 1주차(discoveryLab.v2)와 분리
+var slot = DiscoveryReplay.latestSlot(KEY);
 function ms(n) { return FAST ? 15 : n; }
 function $(s) { return document.querySelector(s); }
 function now() { return new Date().toISOString(); }
@@ -59,30 +60,42 @@ function caseOptions(def) {
   else def.parts.forEach(function (p) { out.push({ fault: p, symptom: null }); });
   return out;
 }
+function faultOptions(def, previous) {
+  return caseOptions(def).filter(o => !previous || (o.fault !== previous.fault &&
+    (!def.syms || def.syms.length < 2 || o.symptom !== previous.symptom)));
+}
 function pickCase(def, L) {
-  var prev = L.cases[L.cases.length - 1], opts = caseOptions(def), pool = opts;
-  if (prev) {
-    // 직전 사례와 다른 고장을 낸다. 증상이 여러 가지인 로봇은 증상도 바꾼다. (기억만으로는 통과할 수 없게)
-    var strict = opts.filter(function (o) { return o.fault !== prev.fault && (!def.syms || def.syms.length < 2 || o.symptom !== prev.symptom); });
-    var loose = opts.filter(function (o) { return o.fault !== prev.fault; });
-    pool = strict.length ? strict : loose.length ? loose : opts;
-  }
-  var o = pool[Math.floor(Math.random() * pool.length)];
+  var index = L.cases.length;
+  var o = L.opening?.[index] || DiscoveryReplay.pick(faultOptions(def, L.cases[index - 1]));
   return { caseId: def.id + '-' + (L.cases.length + 1), robot: def.name, fault: o.fault, symptom: o.symptom, testsAllowed: def.tests,
            tests: [], hintLevel: 0, hints: [], diagnosis: null, candidatesAtDiagnosis: null, outcome: null, retryIndex: L.failsSinceDone,
            startedAt: now(), endedAt: null };
 }
 
 /* ───────── 저장 (1주차와 따로, 실패해도 게임은 계속된다) ───────── */
-function newLevelLog(def) { return { id: def.id, done: false, streak: 0, failsSinceDone: 0, cases: [] }; }
-function newRun() {
-  var r = { fmt: 1, id: Date.now(), startedAt: now(), lastAt: now(), level: 0, view: 'play', levels: LEVELS.map(newLevelLog), bonus: newLevelLog(BONUS) };
+function newLevelLog(def, previous) {
+  let plans = [[]];
+  for (let i = 0; i < def.need; i++) {
+    const old = previous?.cases[i] || previous?.opening?.[i];
+    plans = plans.flatMap(plan => faultOptions(def, plan[i - 1])
+      .filter(o => !old || o.fault !== old.fault).map(o => [...plan, o]));
+  }
+  const last = previous?.cases.at(-1);
+  const differentLast = plans.filter(plan => !last || plan[0].fault !== last.fault);
+  const opening = DiscoveryReplay.pick(differentLast.length ? differentLast : plans);
+  return { id: def.id, done: false, streak: 0, failsSinceDone: 0, cases: [], opening };
+}
+function newRun(previous) {
+  var levels = LEVELS.map((def, i) => newLevelLog(def, previous?.levels[i]));
+  var r = { fmt: 1, id: Date.now(), startedAt: now(), lastAt: now(), level: 0, view: 'play', levels, bonus: newLevelLog(BONUS, previous?.bonus) };
   r.levels[0].cases.push(pickCase(LEVELS[0], r.levels[0]));
   return r;
 }
-function load() { try { var s = JSON.parse(localStorage.getItem(KEY)); if (s && s.v === 1 && s.run && s.run.fmt === 1) return s; } catch (e) {} return null; }
-var S = load() || { v: 1, sound: true, history: [], run: newRun() };
-function save() { S.run.lastAt = now(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+function load() { try { var s = slot.read(); if (s && s.v === 1 && s.run && s.run.fmt === 1) return s; } catch (e) {} return null; }
+var S = load() || { v: 1, sound: true, history: [], run: null };
+if (!S.run) { S.run = newRun(); slot.write(S); }
+if (S.history.length) { S.history = []; slot.write(S, true); }
+function save(replacing) { S.run.lastAt = now(); slot.write(S, replacing); }
 
 function curDef() { return S.run.view === 'bonus' ? BONUS : LEVELS[S.run.level]; }
 function curLog() { return S.run.view === 'bonus' ? S.run.bonus : S.run.levels[S.run.level]; }
@@ -201,10 +214,10 @@ function sndIcon() { $('#snd').classList.toggle('off', !S.sound); $('#snd').text
 function closeModal() { modal.hidden = true; modal.innerHTML = ''; }
 G.restart = function () {
   modal.hidden = false;
-  modal.innerHTML = '<div class="sheet"><p class="sentence">처음부터 다시 할까?</p><div class="actions"><button class="big alt" data-act="rno">아니</button><button class="big" data-act="ryes">응, 처음부터</button></div></div>';
+  modal.innerHTML = '<div class="sheet"><p class="sentence">새 로봇을 수리할까?</p><p class="sub">고장 난 부품이 달라져요. 이전 플레이 기록은 지워져요.</p><div class="actions"><button class="big alt" data-act="rno">취소</button><button class="big" data-act="ryes">새 문제로 시작</button></div></div>';
   var keep = H;
   H = { rno: function () { closeModal(); H = keep; },
-        ryes: function () { S.history.push(S.run); S.run = newRun(); save(); closeModal(); resetUi(); draw(); } };
+        ryes: function () { S.run = newRun(S.run); save(true); closeModal(); resetUi(); draw(); } };
 };
 
 var ui = null;   // 화면 안에서만 쓰는 일시 상태
@@ -220,6 +233,7 @@ function drawTabs() {
 function draw() { drawTabs(); if (S.run.view === 'dex') drawDex(); else drawPlay(); }
 
 function drawPlay() {
+  $('#restart').disabled = ui.busy;
   var def = curDef(), L = curLog(), c = curCase(), left = def.tests - c.tests.length;
   var wrenches = ''; for (var i = 0; i < def.tests; i++) wrenches += '<i class="' + (i < left ? 'full' : '') + '">🔧</i>';
   var parts = def.parts.map(function (p) {
@@ -266,6 +280,7 @@ var playHandlers = {
     if (ui.busy || !ui.sel.length || c.tests.length >= def.tests) return;
     ui.busy = true; ui.st = 'run'; ui.hintMsg = ''; ui.hlRecs = false; sfx.test(); drawPlay();
     setTimeout(function () {
+      if (curCase() !== c) return;
       var parts = def.parts.filter(function (p) { return ui.sel.indexOf(p) >= 0; });
       var before = candidates(def, c).length, works = parts.indexOf(c.fault) >= 0;
       c.tests.push({ n: c.tests.length + 1, parts: parts, works: works, candidatesBefore: before, candidatesAfter: 0, at: now() });
@@ -391,7 +406,7 @@ function showReport() {
     '<button class="pbtn" data-act="pdown">기록 내려받기 (JSON)</button><button class="pbtn warn" data-act="pwipe">2주차 기록 지우기</button><button class="pbtn gray" data-act="pclose">닫기</button>' +
     '<table><tr><th>시작</th><td>' + when(r.startedAt) + '</td></tr><tr><th>마지막 활동</th><td>' + when(r.lastAt) + '</td></tr>' +
     '<tr><th>필수 로봇 5종 완료</th><td>' + (r.levels.every(function (L) { return L.done; }) ? '예' : '아니요 (' + r.levels.filter(function (L) { return L.done; }).length + ' / 5)') + '</td></tr>' +
-    '<tr><th>이전 플레이</th><td>' + S.history.length + '회 (내려받기 파일에 포함)</td></tr></table>' +
+    '</table>' +
     LEVELS.map(function (l, i) { return levelReport(l, r.levels[i], 'LEVEL ' + (i + 1) + ' · ' + l.name); }).join('') +
     levelReport(BONUS, r.bonus, '보너스 · ' + BONUS.name + ' (선택)') +
     '<p class="small">기록은 이 기기의 이 브라우저에만 저장됩니다.</p></div>';
@@ -412,7 +427,7 @@ G.pdown = function () {
 };
 G.pwipe = function () {
   if (!confirm('이 기기에 저장된 2주차 플레이 기록을 모두 지울까요? 되돌릴 수 없습니다. (1주차 기록은 지워지지 않습니다.)')) return;
-  try { localStorage.removeItem(KEY); } catch (e) {}
+  try { slot.clear(); } catch (e) {}
   S = { v: 1, sound: S.sound, history: [], run: newRun() };
   G.pclose(); resetUi(); draw();
 };

@@ -8,7 +8,7 @@
   const number = n => String(n).padStart(2, '0');
   const total = D.reports.length;
 
-  let run = S.newRun(), stored = null, storageOK = true, hintText = '', gateAnswer;
+  let run, stored = null, storageOK = true, hintText = '', gateAnswer;
   function pull() {
     if (!storageOK) return false;
     try {
@@ -16,7 +16,7 @@
       if (stored === raw) return false;
       const saved = raw && JSON.parse(raw);
       if (saved && saved.version === 1 && Array.isArray(saved.logs) && saved.logs.length &&
-          saved.logs.length <= total && saved.logs.every((l, i) => l && l.id === D.reports[i].id && l.selection &&
+          saved.logs.length <= total && saved.logs.every((l, i) => l && l.id === i + 1 && l.selection &&
             ['records', 'initialRecords', 'attempts', 'counterexamples', 'experiments', 'hints'].every(k => Array.isArray(l[k])))) {
         run = saved;
       } else run = S.newRun();
@@ -35,6 +35,7 @@
     } catch { storageOK = false; return false; }
   }
   pull();
+  if (!run) run = S.newRun();
   if (stored === null && storageOK) save();
 
   // 1주차의 버튼·힌트·충전 소리와 성공 화음.
@@ -99,7 +100,7 @@
     const terms = r.kind === 'ore' ? `<p class="terms"><b>주장 속 조건</b> ${r.fields.map(k =>
       `<span>${D.fields[k].name} ${r.model[k]}${r.model[k] === D.any ? '' : ' 꼭 필요'}</span>`).join(' · ')}</p>` : '';
     return `<section class="claim"><h2>${icon('paper')}연구원의 주장</h2>
-      <blockquote>“${r.claim}”</blockquote>${r.voice ? `<p class="voice">“${r.voice}”</p>` : ''}${terms}</section>`;
+      <blockquote>“${esc(r.claim)}”</blockquote>${r.voice ? `<p class="voice">“${esc(r.voice)}”</p>` : ''}${terms}</section>`;
   }
   function cells(r, row) {
     if (r.kind === 'ore') return r.fields.map(k => {
@@ -136,7 +137,7 @@
   }
   function progress(log) {
     return `<div class="folder-top"><div class="folder-tab" tabindex="-1">${icon('paper')} 보고서 <b>${number(log.id)}</b><span> / ${number(total)}</span></div>
-      <div class="progress" aria-hidden="true">${D.reports.map((r, i) => `<i class="${run.logs[i]?.completed ? 'done' : r.id === log.id ? 'here' : ''}"></i>`).join('')}</div>
+      <div class="progress" aria-hidden="true">${S.reportsFor(run).map((r, i) => `<i class="${run.logs[i]?.completed ? 'done' : r.id === log.id ? 'here' : ''}"></i>`).join('')}</div>
       <div class="lives" role="img" aria-label="남은 생명 ${log.lives}개"><span>남은 생명</span>${Array.from({ length: S.LIVES }, (_, i) =>
         `<i class="${i < log.lives ? 'full' : ''}">${icon('heart')}</i>`).join('')}</div>
       <button class="replay" data-act="replay">${icon('replay')}다시 하기</button></div>`;
@@ -178,7 +179,7 @@
       const reaction = log.finalStamp === 'refute' ? '앗, 내가 기록을 잘못 해석했네. 보고서를 고칠게. 고마워!'
         : log.experiments.length ? '새로운 실험 덕분에 더 확실해졌어!' : '내 연구를 확인해 줘서 고마워!';
       return `<section class="success"><div><h2 id="action-heading" tabindex="-1">심사 완료!</h2>
-        <p><b>${D.researchers[r.author]}</b>　“${reaction}”</p></div><button class="primary" data-act="next">${r.id === D.reports[total - 1].id ? '완료 문서함 보기' : '다음 보고서'}${icon('arrow')}</button></section>`;
+        <p><b>${D.researchers[r.author]}</b>　“${reaction}”</p></div><button class="primary" data-act="next">${r.id === total ? '완료 문서함 보기' : '다음 보고서'}${icon('arrow')}</button></section>`;
     }
     if (!log.lives) {
       title = '생명을 다시 채울까요?';
@@ -200,7 +201,7 @@
   }
 
   function archiveGrid() {
-    return `<ul class="archive-grid">${D.reports.map((r, i) => {
+    return `<ul class="archive-grid">${S.reportsFor(run).map((r, i) => {
       const log = run.logs[i];
       if (!log?.completed) return `<li class="file waiting">${icon('paper')}<span>보고서 ${number(r.id)}</span><small>심사 전</small></li>`;
       return `<li><button class="file filed" data-act="file" data-id="${r.id}">
@@ -208,7 +209,7 @@
     }).join('')}</ul>`;
   }
   function render(focus) {
-    const log = S.current(run), r = S.definition(log);
+    const log = S.current(run), r = S.definition(log, run);
     $('#file-count').textContent = run.logs.filter(x => x.completed).length + '/' + total;
     $('#sound').innerHTML = icon(run.sound ? 'sound' : 'mute');
     $('#sound').setAttribute('aria-label', run.sound ? '효과음 끄기' : '효과음 켜기');
@@ -233,7 +234,7 @@
   function openFile(id) {
     const log = run.logs.find(l => l.id === id && l.completed);
     if (!log) return;
-    const r = S.definition(log);
+    const r = S.definition(log, run);
     const back = run.view === 'archive' ? 'close' : 'archive';
     modal(`보고서 ${number(r.id)} · ${D.subjects[r.kind]}`,
       `<div class="file-review">${claim(r)}${recordsTable(r, log, false)}${seal(log.finalStamp)}</div>
@@ -243,7 +244,7 @@
   const when = at => at ? new Date(at).toLocaleString('ko-KR') : '—';
   const asText = (r, row) => esc(inputText(r, row.input)) + ' → ' + esc(resultText(r.kind, row.result));
   function parentDetail(log) {
-    const r = S.definition(log), first = log.attempts[0];
+    const r = S.definition(log, run), first = log.attempts[0];
     const rows = log.initialRecords.map(row => asText(r, row)).join('<br>');
     const detail = log.attempts.map((e, i) => `<li><b>${i + 1}차 · ${E.stamps[e.choice]}</b> · ${e.correct ? '정답' : '오답'}<br>
       당시 판정은 ‘${E.stamps[e.correctVerdict]}’ · ${e.usedHint ? '힌트 사용 후' : '힌트 없이'} · ${when(e.at)}
@@ -318,7 +319,7 @@
   }
   function handle(button) {
     const act = button.dataset.act;
-    const log = S.current(run), r = S.definition(log);
+    const log = S.current(run), r = S.definition(log, run);
     let focus = '#action-heading';
     switch (act) {
       case 'close': dialog.close(); return;
@@ -327,10 +328,10 @@
       case 'parent': parentGate(); return;
       case 'download': download(); return;
       case 'replay':
-        modal('보고서 1부터 다시 할까요?', '<p>다시 시작하면 지금까지 찍은 도장과 보호자 기록이 지워져요.</p><div class="parent-actions"><button class="plain-button" data-act="close">취소</button><button class="primary" data-act="confirm-replay">다시 시작</button></div>');
+        modal('보고서 1부터 다시 할까요?', '<p>새 보고서 9개를 받아요. 지금까지 찍은 도장과 이전 플레이 기록은 지워져요.</p><div class="parent-actions"><button class="plain-button" data-act="close">취소</button><button class="primary" data-act="confirm-replay">다시 시작</button></div>');
         return;
       case 'confirm-replay': {
-        const fresh = { ...S.newRun(), sound: run.sound };
+        const fresh = { ...S.newRun(run), sound: run.sound };
         if (!save(fresh)) {
           // 쓰기 용량이 부족해도 다음에 이전 플레이가 복원되지 않게 한다.
           try { localStorage.removeItem(S.KEY); stored = null; }
@@ -375,7 +376,7 @@
         break;
       }
       case 'stamp': {
-        const event = S.stamp(log, button.dataset.choice);
+        const event = S.stamp(log, button.dataset.choice, run);
         if (!event) return;
         hintText = '';
         if (!event.correct) sounds.lose(); else if (log.completed) sounds.win(); else sounds.pick();
@@ -383,7 +384,7 @@
         break;
       }
       case 'counter': {
-        const event = S.counter(log, Number(button.dataset.index));
+        const event = S.counter(log, Number(button.dataset.index), run);
         if (!event) return;
         hintText = '';
         if (event.correct) sounds.win(); else sounds.lose();
@@ -391,7 +392,7 @@
         break;
       }
       case 'experiment':
-        if (!S.experiment(log, log.selection)) return;
+        if (!S.experiment(log, log.selection, run)) return;
         hintText = ''; sounds.pick(); break;
       case 'refill':
         S.refill(log); sounds.refill();

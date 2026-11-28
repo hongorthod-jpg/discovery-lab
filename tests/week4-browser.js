@@ -28,6 +28,16 @@ async function open(t, width = 1024, height = 768, init) {
   await page.locator('.stamp').first().waitFor();
   return page;
 }
+async function original(t, width, height) {
+  // 실제 이전 버전의 저장 형식에는 deck이 없다. 그 회차가 그대로 이어지는지 점검한다.
+  const p = await open(t, width, height);
+  const log = require('../week4/session.js').newLog(require('../week4/reports.js').reports[0]);
+  await p.evaluate(([key, log]) => localStorage.setItem(key, JSON.stringify({
+    version: 1, startedAt: log.startedAt, sound: true, view: 'review', logs: [log]
+  })), [KEY, log]);
+  await p.reload();
+  return p;
+}
 async function click(page, selector) {
   await page.locator(selector).tap();
   // 저장 잠금에 대기 중인 실제 클릭이 끝난 다음 화면을 검사한다.
@@ -70,7 +80,7 @@ const initial = ['trust', 'open', 'refute', 'open', 'open', 'trust', 'refute', '
 const types = ['ore', 'ore', 'ore', 'robot', 'plant', 'plant', 'ore', 'ore', 'robot'];
 for (const [width, height] of [[390, 844], [1024, 768]]) {
   test(`오프라인 실제 완주 · ${width}×${height} · 세 장비, 재판정, 도장, 문서함, JSON`, async t => {
-    const page = await open(t, width, height);
+    const page = await original(t, width, height);
     const portraits = {};
     for (let i = 0; i < initial.length; i++) {
       const id = i + 1, kind = types[i], choice = initial[i];
@@ -194,7 +204,7 @@ for (const [width, height] of [[390, 844], [1024, 768]]) {
 }
 
 test('진행 중 다시 하기는 확인 뒤에만 현재 기록을 바꾸며 다른 탭의 보호자 화면도 갱신한다', async t => {
-  const p = await open(t, 320, 640);
+  const p = await original(t, 320, 640);
   await p.evaluate(keys => keys.forEach(key => localStorage.setItem(key, '그대로')), oldKeys);
   await act(p, 'sound');
   await stamp(p, 'trust'); await act(p, 'next');
@@ -239,7 +249,7 @@ test('새 기록을 쓸 용량이 부족해도 새로고침으로 이전 기록�
 });
 
 test('작은 화면에서 오답·힌트·충전·반례와 단계별 새로고침을 거쳐 복구한다', async t => {
-  const p = await open(t, 320, 640);
+  const p = await original(t, 320, 640);
   await checkLayout(p);
   await act(p, 'hint'); assert.match(await text(p, '.hint-note'), /어떻게 됐어야/);
   await stamp(p, 'open');
@@ -270,7 +280,7 @@ test('작은 화면에서 오답·힌트·충전·반례와 단계별 새로고�
 });
 
 test('힌트 3단계는 확인한 조건만 안내하며 보호자 기록은 주차별로 지운다', async t => {
-  const p = await open(t, 768, 1024);
+  const p = await original(t, 768, 1024);
   await p.evaluate(keys => keys.forEach(k => localStorage.setItem(k, '이전 주차 테스트')), oldKeys);
   await stamp(p, 'trust'); await act(p, 'next'); await stamp(p, 'open');
   await act(p, 'hint'); await act(p, 'hint');
@@ -293,9 +303,7 @@ test('저장소 접근이 막힌 브라우저에서 심사와 보호자 내려�
     Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('disabled', 'SecurityError'); } });
     Object.defineProperty(navigator, 'locks', { value: undefined });
   });
-  await stamp(p, 'trust'); await act(p, 'next'); await stamp(p, 'open');
-  await runExperiment(p, [['light', '빨강'], ['temp', '높음']]);
-  await stamp(p, 'refute'); await row(p, 3);
+  await solveVisible(p); await act(p, 'next'); await solveVisible(p);
   await gate(p);
   assert.match(await text(p, '.warning'), /저장할 수 없어요/);
   const event = p.waitForEvent('download'); await act(p, 'download');
@@ -309,7 +317,7 @@ test('저장소 접근이 막힌 브라우저에서 심사와 보호자 내려�
 });
 
 test('두 탭에서 같은 판정을 동시에 눌러도 한 번만 기록된다', async t => {
-  const left = await open(t), right = await left.context().newPage();
+  const left = await original(t), right = await left.context().newPage();
   await right.goto(URL);
   // 두 탭 모두 같은 보고서를 보고 누른 뒤에 저장 경쟁을 시작한다.
   await left.evaluate(key => new Promise(ready => {
@@ -334,5 +342,68 @@ test('기존 세 주차에서 4주차로, 4주차에서 이전 주차로 실제 
     await p.locator('#wk4').click();
     await p.locator('.stamp').first().waitFor();
     assert.equal(p.url(), URL);
+  }
+});
+
+// 보이는 주장과 표만 읽어 해결한다. 저장소와 실제 장치의 정답에는 접근하지 않는다.
+async function solveVisible(p) {
+  for (let step = 0; step < 20; step++) {
+    const decision = await p.evaluate(() => {
+      const E = Week4Engine, D = Week4Data;
+      const kind = {광석:'ore',로봇:'robot',식물:'plant'}[document.querySelector('figcaption .subject').textContent.split(' ')[0]];
+      const claim = document.querySelector('blockquote').textContent;
+      const r = { kind };
+      if (kind === 'ore') {
+        r.fields = []; r.model = {};
+        for (const el of document.querySelectorAll('.terms span')) {
+          const [name,value] = el.textContent.split(' ');
+          const field = Object.keys(D.fields).find(k => D.fields[k].name === name);
+          r.fields.push(field); r.model[field] = value;
+        }
+      } else r.model = kind === 'plant' ? parseInt(claim.match(/[0-9]+/)[0]) : D.parts.find(part => claim.includes(part));
+      const rows = [...document.querySelectorAll('.records tbody tr')].map(tr => {
+        const cells = [...tr.querySelectorAll('td')].map(td => td.textContent);
+        const result = tr.querySelector('.result').textContent;
+        const input = kind === 'ore' ? Object.fromEntries(r.fields.map((k, i) => [k,cells[i]]))
+          : kind === 'robot' ? { parts: cells[0].split(' + ') } : { water: parseInt(cells[0]) };
+        return { input, result: kind === 'plant' ? Number(result.match(/[0-9]+/)[0]) : ['빛남','정상 작동'].includes(result) };
+      });
+      const verdict = E.assess(r, rows).verdict;
+      const inputs = E.allInputs(r).filter(input => !rows.some(row => E.sameInput(r, row.input, input)));
+      const input = inputs.find(v => E.decisiveDesign(r, rows, v)) || inputs[0];
+      return { verdict, input, counter: rows.findIndex((_, i) => E.isCounterexample(r, rows, i)) };
+    });
+    await stamp(p, decision.verdict);
+    if (decision.verdict === 'refute') await row(p, decision.counter + 1);
+    if (decision.verdict !== 'open') return;
+    for (const [key, value] of Object.entries(decision.input)) {
+      if (key === 'parts') {
+        for (const btn of await p.locator('[data-key="parts"]').all()) {
+          if ((await btn.getAttribute('aria-pressed') === 'true') !== value.includes(await btn.getAttribute('data-value'))) {
+            await option(p, key, await btn.getAttribute('data-value'));
+          }
+        }
+      } else await option(p, key, value);
+    }
+    await act(p, 'experiment');
+  }
+  assert.fail('관측한 증거로 보고서를 끝낼 수 있어야 한다.');
+}
+
+test('새 보고서 두 묶음을 공개된 증거만으로 완주하고 다시 하기 전후 아홉 최초 도장을 비교한다', async t => {
+  const p = await open(t, 390, 844);
+  let previous = [];
+  for (let play = 0; play < 2; play++) {
+    for (let i = 0; i < 9; i++) {
+      await solveVisible(p);
+      assert.equal(await p.locator('.lives .full').count(), 3);
+      await act(p, 'next');
+    }
+    const logs = (await saved(p)).logs, verdicts = logs.map(l => l.attempts[0].correctVerdict);
+    assert(logs.every(l => l.completed));
+    assert.equal(await p.locator('.finale .filed').count(), 9);
+    if (play) assert(verdicts.every((v,i) => v !== previous[i]));
+    else { await act(p,'replay'); await act(p,'confirm-replay'); await p.reload(); }
+    previous = verdicts;
   }
 });

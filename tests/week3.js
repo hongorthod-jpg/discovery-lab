@@ -39,7 +39,18 @@ const ALL6 = [[50, 4], [50, 8], [100, 4], [100, 8], [150, 4], [150, 8]];
   const errors = [];
   const fresh = async (opt, init) => { const c = await browser.newContext(Object.assign({ reducedMotion: 'reduce', viewport: { width: 1024, height: 768 } }, opt || {})); const p = await c.newPage();
     p.on('pageerror', e => errors.push(e.message)); p.on('console', m => m.type() === 'error' && !/Failed to load resource/.test(m.text()) && errors.push(m.text()));
-    if (init) await p.addInitScript(init); await p.goto(URL); await p.waitForSelector('#goal'); return p; };
+    if (init) await p.addInitScript(init);
+    await p.goto(URL); await p.waitForSelector('#goal');
+    if (!init) {
+      // 고정 사례로 작성된 수업의 회귀 점검은 문제 묶음 필드가 없던 배포 버전의 저장본으로 이어 한다.
+      await p.evaluate(() => {
+        const saved = JSON.parse(localStorage.getItem('discoveryLab.week3.v1'));
+        delete saved.run.recipes;
+        localStorage.setItem('discoveryLab.week3.v1', JSON.stringify(saved));
+      });
+      await p.reload(); await p.waitForSelector('#goal');
+    }
+    return p; };
   const goPlant = async (p, i) => { await p.evaluate((i) => { const s = GH.state(); for (let k = 0; k < Math.min(i, 3); k++) s.run.plants[k].found = true; s.run.plant = i; s.run.view = 'play'; localStorage.setItem(GH.KEY, JSON.stringify(s)); }, i); await p.reload(); await p.waitForSelector('#goal'); };
 
   console.log('규칙과 판정 로직');
@@ -237,7 +248,7 @@ const ALL6 = [[50, 4], [50, 8], [100, 4], [100, 8], [150, 4], [150, 8]];
   await page.waitForSelector('#stage .device.st-done');
   await page.evaluate(() => { localStorage.setItem('discoveryLab.v2', '{"keep":"week1"}'); localStorage.setItem('discoveryLab.week2.v1', '{"keep":"week2"}'); });
   await page.click('#restart'); await tap(page, '#modal [data-act=ryes]');
-  ok(await page.evaluate(() => GH.state().history.length === 1 && GH.state().run.plants[0].experiments.length === 0), '"처음부터": 식물 1호로 돌아가고 이전 기록은 보관됨');
+  ok(await page.evaluate(() => GH.state().history.length === 0 && GH.state().run.plants[0].experiments.length === 0), '"처음부터": 식물 1호로 돌아가고 새 플레이만 보관됨');
   page.on('dialog', d => d.accept());
   await page.click('#gear'); { const [x, y] = (await page.textContent('#overlay b')).match(/\d+/g).map(Number); await page.fill('#gateIn', String(x + y)); await page.click('[data-act=gateOk]'); }
   await page.click('[data-act=pwipe]');
@@ -265,9 +276,10 @@ const ALL6 = [[50, 4], [50, 8], [100, 4], [100, 8], [150, 4], [150, 8]];
     await goPlant(p, 3); for (const c of ALL6) await grow(p, c[0], c[1]); await submit(p, { w4: 100, w8: 150 }, true); await p.screenshot({ path: `${shots}/w3-adv-success.png` });
     await tap(p, '#modal [data-act=vclose]'); await next(p); await p.screenshot({ path: `${shots}/w3-dex.png`, fullPage: true }); }
   const p2x = await fresh(null, () => { Storage.prototype.setItem = () => { throw new Error('quota'); }; Storage.prototype.getItem = () => { throw new Error('denied'); }; delete window.AudioContext; delete window.webkitAudioContext; });
-  for (const w of [50, 100, 150]) await grow(p2x, w); await submit(p2x, ANS[0]); await next(p2x);
-  for (const c of A) await grow(p2x, c[0], c[1]); await submit(p2x, ANS[1]); await next(p2x);
-  for (const c of B) await grow(p2x, c[0], c[1]); await submit(p2x, ANS[2]); await next(p2x);
+  const offlineAnswers = await p2x.evaluate(() => GH.PLANTS.map(p => p.answer));
+  for (const w of [50, 100, 150]) await grow(p2x, w); await submit(p2x, offlineAnswers[0]); await next(p2x);
+  for (const c of A) await grow(p2x, c[0], c[1]); await submit(p2x, offlineAnswers[1]); await next(p2x);
+  for (const c of B) await grow(p2x, c[0], c[1]); await submit(p2x, offlineAnswers[2]); await next(p2x);
   const fin = await p2x.evaluate(() => { const s = GH.state().run; return { dex: s.view === 'dex', total: s.plants.slice(0, 3).reduce((a, L) => a + L.experiments.length, 0), first: s.plants.slice(0, 3).every(L => L.submissions.length === 1) }; });
   ok(fin.dex && fin.total === 11 && fin.first, '저장과 소리가 모두 막혀도 끝까지 진행. 필수 과정은 실험 11번, 제출 3번으로 완료 가능');
   ok(errors.length === 0, '콘솔 오류 없음 ' + errors.slice(0, 3).join(' | '));
