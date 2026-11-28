@@ -135,7 +135,7 @@ const L3 = (l, t, w) => ({ light: l, temp: t, wind: w });
   ok(!s2.found && s2.energy === 2 && s2.submissions[0].energyLost === 1 && s2.records.length === 2, '제출이 틀리면 생명 1 차감, 기록은 그대로');
   ok(await page.$eval('#stage [data-act=law]', e => e.disabled), '실패한 뒤에는 "법칙 제출"이 잠김');
   await experiment(page, L3(0, 1, 1));
-  ok(await page.$eval('#stage [data-act=law]', e => e.disabled), '이미 한 실험을 반복해서는 잠금이 풀리지 않음');
+  ok(await page.$eval('#stage [data-act=law]', e => e.disabled) && /안 해 본 실험 먼저/.test(await page.innerText('#stage [data-act=law]')) && /이미 해 본 실험이야\. 안 해 본 실험을 해야/.test(await page.innerText('.noteMsg')), '이미 한 실험을 반복하면 잠금이 풀리지 않고, 그 이유를 화면에 알려 줌');
   await experiment(page, L3(0, 0, 1));                                         // 온도만 바꿔 봄 → 그래도 빛남
   ok(!(await page.$eval('#stage [data-act=law]', e => e.disabled)), '새로운 실험을 하면 다시 제출할 수 있음');
   ok(await submit(page, { light: -1, temp: -1, wind: 1 }) === '연구 성공', '조명도 온도도 상관없음을 실험으로 확인하면 "연구 성공" (특정 순서를 요구하지 않음)');

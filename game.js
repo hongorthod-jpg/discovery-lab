@@ -188,7 +188,7 @@ function resChip(r) { return '<span class="res ' + (r ? 'on' : 'off') + '">' + (
 
 /* 화면 안의 일시적인 상태(고른 조건, 강조 줄 등) */
 var ui = null;
-function resetUi() { ui = { sel: {}, st: 'idle', busy: false, hlRows: [], hintMsg: '', suggest: null }; }
+function resetUi() { ui = { sel: {}, st: 'idle', busy: false, hlRows: [], hintMsg: '', suggest: null, note: '' }; }
 function cur() { return { ore: ORES[S.run.oreIdx], log: S.run.ores[S.run.oreIdx] }; }
 
 function drawTop() {
@@ -238,9 +238,10 @@ function drawLab() {
       '<section class="equip">' + benchHTML(ore, sel, ui.st) + ctrl + runBtn + '</section>' +
       '<section class="side"><h3>실험 기록</h3><div class="recHead"><b></b>' + ore.conds.map(function (k) { return '<span>' + CONDS[k].name + '</span>'; }).join('') + '<span class="r">결과</span></div><ol class="recs">' + recs + '</ol>' +
         (ui.hintMsg ? '<p class="hintMsg">💡 ' + ui.hintMsg + '</p>' : '') +
+        (ui.note ? '<p class="noteMsg">↻ ' + ui.note + '</p>' : '') +
         (L.found ? '' : '<div class="energy" aria-label="생명 ' + L.energy + '">' + pips + '</div><div class="actions">' +
           (L.energy <= 0 ? '<button class="big refill" data-act="refill">❤️ 다시 채우기</button>'
-            : '<button class="big law" data-act="law"' + (L.mustExperiment ? ' disabled' : '') + '>법칙 제출' + (L.mustExperiment ? '<small>실험 먼저</small>' : '') + '</button>') + '<button class="big alt" data-act="hint">💡 힌트</button></div>') +
+            : '<button class="big law" data-act="law"' + (L.mustExperiment ? ' disabled' : '') + '>법칙 제출' + (L.mustExperiment ? '<small>안 해 본 실험 먼저</small>' : '') + '</button>') + '<button class="big alt" data-act="hint">💡 힌트</button></div>') +
       '</section></div>';
   H = labHandlers;
   var ol = stage.querySelector('.recs'); if (ol) ol.scrollTop = ol.scrollHeight;
@@ -252,7 +253,7 @@ var labHandlers = {
     var c = cur(), ore = c.ore, L = c.log;
     if (ui.busy || L.found) return;
     if (!ore.conds.every(function (k) { return ui.sel[k] != null; })) return;
-    ui.busy = true; ui.st = 'run'; ui.hlRows = []; ui.suggest = null; ui.hintMsg = ''; sfx.charge(); drawLab();
+    ui.busy = true; ui.st = 'run'; ui.hlRows = []; ui.suggest = null; ui.hintMsg = ''; ui.note = ''; sfx.charge(); drawLab();
     setTimeout(function () {
       var vals = {}; ore.conds.forEach(function (k) { vals[k] = ui.sel[k]; });
       var r = glows(ore, vals);
@@ -265,7 +266,7 @@ var labHandlers = {
                            changedFromPrevious: prev ? diffCount(ore, prev.vals, vals) : null,
                            oneStepFromGlow: L.records.slice(0, -1).some(function (x) { return x.r && diffCount(ore, x.vals, vals) === 1; }),
                            candidatesBefore: before, candidatesAfter: after, repeated: !isNew, at: now() });
-      if (isNew) L.mustExperiment = false;   // 실패한 뒤에는 새로운 실험을 해야 다시 제출할 수 있다
+      if (isNew) L.mustExperiment = false; else ui.note = '이미 해 본 실험이야.' + (L.mustExperiment ? ' 안 해 본 실험을 해야 법칙을 낼 수 있어.' : '');   // 실패한 뒤에는 새로운 실험을 해야 다시 제출할 수 있다
       save();
       ui.busy = false; ui.st = r ? 'lit' : 'dark'; (r ? sfx.glow : sfx.dud)(); drawLab();
     }, ms(700));
