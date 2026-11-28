@@ -90,7 +90,10 @@ async function report(page) {
       const ts = DL.pickTests(o, recs, law), pass = ts.every(x => x.predicted === x.actual);
       if (pass !== right || ts.length < 2 || ts.length > 3) bad++; })); }); return bad; });
   ok(leak === 0, '검증 실험: 맞는 법칙만 통과하고, 틀린 법칙은 항상 반례가 나옴 (검증 2~3개)');
-  ok((await page.innerText('#stage')).includes('이 광석이 언제 빛나는지 법칙을 찾아라.') && !(await page.$('#pico')), '한 화면: 목표 한 줄, PICO 대화 없음');
+  const g1 = await page.innerText('#goal');
+  ok(g1.includes('조명, 온도 중 딱 한 가지 조건만 광석이 빛나는 데 영향을 줍니다. 어떤 조건인지 알아내세요.') && /찾아야 하는 법칙\s*\?\s*이\s*\?\s*일 때 빛난다\./.test(g1) && !(await page.$('#pico')), '판정의 전제(조건은 하나뿐)와 법칙의 모양을 처음부터 보여 줌');
+  await page.evaluate(() => { DL.state().run.oreIdx = 1; }); await page.click('#snd'); await page.click('[data-k=light][data-v="0"]');
+  ok((await page.innerText('#goal')).includes('조명, 온도, 바람 중 딱 한 가지 조건만') && (await page.innerText('#goal')).includes('미지의 광석 02'), '광석 2·3은 세 조건 이름으로 안내');
 
   const res = {};
   for (const [name, fn, label] of [['all', pressAll, '전부 눌러 보는 아이'], ['one', oneAtATime, '하나씩 바꾸는 아이'], ['guess', guesser, '바로 찍어서 제출하는 아이']]) {

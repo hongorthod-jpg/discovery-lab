@@ -206,7 +206,11 @@ function drawLab() {
       ore.conds.map(function (k) { return chip(k, r.vals[k]); }).join('') + resChip(r.r) + '</li>';
   }).join('') : '<li class="empty">—</li>';
   stage.innerHTML =
-    '<p id="goal">이 광석이 언제 빛나는지 법칙을 찾아라.<small>게임 속 규칙이에요</small></p>' +
+    // 판정에 쓰는 전제(영향을 주는 조건은 하나뿐)와 찾아야 할 법칙의 모양은 처음부터 알려 준다. 숨기는 것은 정답뿐이다.
+    '<div id="goal"><h2>미지의 광석 0' + (S.run.oreIdx + 1) + '</h2>' +
+      '<p>' + ore.conds.map(function (k) { return CONDS[k].name; }).join(', ') + ' 중 <b>딱 한 가지 조건만</b> 광석이 빛나는 데 영향을 줍니다. 어떤 조건인지 알아내세요.</p>' +
+      '<p class="form"><small>찾아야 하는 법칙</small><span class="blank">?</span>이 <span class="blank">?</span>일 때 빛난다.</p>' +
+      '<small class="fict">게임 속 규칙이에요</small></div>' +
     (L.found ? '<p class="found">✔ ' + lawText(L.law) + '</p>' : '') +
     '<div class="lab">' +
       '<section class="equip">' + benchHTML(ore, sel, ui.st) + '<div class="energy" aria-label="에너지 ' + L.energy + '">' + pips + '</div>' + ctrl + runBtn + '</section>' +

@@ -32,8 +32,14 @@ small { font-weight: 600; }
 #snd.off { opacity: .4; }
 
 #stage { padding: 0 14px 20px; }
-#goal { margin: 2px 0 10px; text-align: center; font-size: 25px; font-weight: 800; color: #ffe08a; }
-#goal small { display: block; font-size: 13px; color: #8ea0cc; font-weight: 600; }
+#goal { margin: 0 0 10px; text-align: center; }
+#goal h2 { margin: 0; font-size: 22px; color: #ffe08a; letter-spacing: 1px; }
+#goal p { margin: 4px 0; font-size: 19px; font-weight: 600; color: #e8eeff; }
+#goal p b { color: #ffe08a; }
+#goal .form { font-size: 22px; font-weight: 800; }
+#goal .form small { display: inline-block; font-size: 14px; color: #9fb4d8; margin-right: 10px; font-weight: 700; }
+#goal .form .blank { min-width: 64px; padding: 0 10px; margin: 0 2px; }
+#goal .fict { display: block; font-size: 12px; color: #7f8fb8; font-weight: 600; }
 .found { text-align: center; font-size: 24px; font-weight: 800; color: #7fdca8; margin: 0 0 10px; }
 
 .lab { display: grid; grid-template-columns: minmax(260px, 1fr) minmax(280px, 1.15fr); gap: 14px; align-items: start; }
@@ -153,7 +159,7 @@ small { font-weight: 600; }
 #overlay input { font: inherit; padding: 8px; width: 120px; border: 2px solid #8b96bd; border-radius: 8px; }
 #overlay .small { font-size: 14px; color: #55608a; font-weight: 400; }
 
-@media (max-width: 680px) { #goal { font-size: 20px; } .sentence { font-size: 22px; } .opt { font-size: 19px; } .chip, .res { font-size: 16px; } }
+@media (max-width: 680px) { #goal p { font-size: 16px; } #goal .form { font-size: 18px; } .sentence { font-size: 22px; } .opt { font-size: 19px; } .chip, .res { font-size: 16px; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
 
 /* 법칙 제출의 책임: 실패 비용 안내와 결과 구분 */
