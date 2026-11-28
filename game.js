@@ -33,15 +33,15 @@ var TASKS = {
   m1: [
     { id: 'm1t1', type: 'D', ore: 'A', label: 'PICO의 주장 “파란빛 때문에 빛난다” 확인하기',
       board: [['R', 'L'], ['B', 'H']],
-      intro: ['내 수첩에는 이 두 장이 있어.', '나는 “파란빛 때문에 빛난다”고 적어 놨어.', '나는 수첩에 있는 카드만 믿어!'],
-      q: '이 두 장만 보고 “파란빛 때문”이라고 말해도 될까?',
+      intro: ['나는 엔진실에 있어서 대장의 실험을 못 봤어.', '내가 본 건 아까 내가 한 이 두 장뿐이야.', '빨간빛일 땐 안 빛나고, 파란빛일 땐 빛났잖아.', '그래서 나는 파란빛 때문인 것 같아!'],
+      q: 'PICO가 본 이 두 장만으로 “파란빛 때문”이라고 할 수 있을까?',
       judgeHint: ['음… 그런데 두 카드는 조명도 다르고 온도도 달라.', '온도 때문일 수도 있지 않을까? 실험을 하나 더 해 보자.'],
       lead: '기준 카드와 딱 하나만 다르게 하려면, 무엇을 그대로 두어야 할까?',
       demo: { base: 0, nw: ['B', 'L'] },
       verdict: '“파란빛 때문”이라고 한 건 내가 성급했어!' },
     { id: 'm1t2', type: 'S', ore: 'A', label: '빨강·낮음과 빨강·높음 두 장으로 판단하기',
       board: [['R', 'L'], ['R', 'H']], cause: 'b',
-      intro: ['이번엔 내가 조심해서 실험했어!', '수첩의 이 두 장을 봐 줘.'],
+      intro: ['대장을 따라서 나도 두 번 해 봤어!', '이 두 장을 봐 줘.'],
       q: '이 두 장으로, 무엇 때문에 달라졌는지 알 수 있을까?',
       right: '맞아! 두 카드에서 다른 건 온도 하나뿐이야.',
       teach: '이 두 장에서는 온도 때문이야!',
@@ -50,7 +50,7 @@ var TASKS = {
       board: [['R', 'L'], ['R', 'H'], ['B', 'H']], need: ['B', 'L'], cond: 'b',
       intro: ['그런데 궁금한 게 있어.', '빨간빛에서만 온도를 바꿔 봤잖아. 파란빛일 때도 그럴까?'],
       q: '파란빛일 때도 온도 때문에 달라지는지, 이 카드들로 알 수 있을까?',
-      judgeHint: ['수첩에는 파란빛이면서 온도가 낮은 카드가 없어.', '아직 확인을 못 했네. 실험을 하나 더 해 보자.'],
+      judgeHint: ['내가 본 카드 중에는 파란빛이면서 온도가 낮은 카드가 없어.', '아직 확인을 못 했네. 실험을 하나 더 해 보자.'],
       wrong: function (b, n) {
         if (n.a !== 'B') return '이건 빨간빛일 때의 실험이야. 파란빛일 때는 아직 모르겠어…';
         if (n.b === 'H') return '파란빛에 온도가 높은 카드는 벌써 있어. 새로 알게 된 게 없어…';
@@ -64,14 +64,14 @@ var TASKS = {
     { id: 'm2t1', type: 'D', ore: 'B', label: 'PICO의 주장 “온도가 낮아서 빛난다” 확인하기',
       board: [['R', 'H'], ['B', 'L']],
       intro: [],
-      q: '이 두 장만 보고 “온도가 낮아서”라고 말해도 될까?',
+      q: 'PICO가 한 이 두 장만으로 “온도가 낮아서”라고 할 수 있을까?',
       judgeHint: ['음… 그런데 두 카드는 온도도 다르고 조명도 달라.', '조명 때문일 수도 있지 않을까? 실험을 하나 더 해 보자.'],
       lead: '기준 카드와 딱 하나만 다르게 하려면, 무엇을 그대로 두어야 할까?',
       demo: { base: 0, nw: ['R', 'L'] },
       verdict: '“온도가 낮아서”라고 한 건 내가 성급했어!' },
     { id: 'm2t2', type: 'S', ore: 'B', label: '파랑·낮음과 빨강·낮음 두 장으로 판단하기',
       board: [['B', 'L'], ['R', 'L']], cause: 'a',
-      intro: ['수첩에서 두 장을 골라 왔어.', '이 두 장을 봐 줘.'],
+      intro: ['나도 두 번 더 해 봤어!', '이 두 장을 봐 줘.'],
       q: '이 두 장으로, 무엇 때문에 달라졌는지 알 수 있을까?',
       right: '맞아! 두 카드에서 다른 건 조명 하나뿐이야.',
       teach: '이 두 장에서는 조명 때문이야!',
@@ -80,7 +80,7 @@ var TASKS = {
       board: [['B', 'L'], ['R', 'L'], ['R', 'H']], need: ['B', 'H'], cond: 'a',
       intro: ['예비 엔진은 뜨거워질 수도 있어.', '온도가 높을 때도 똑같을까?'],
       q: '온도가 높을 때도 조명 때문에 달라지는지, 이 카드들로 알 수 있을까?',
-      judgeHint: ['수첩에는 온도가 높으면서 파란빛인 카드가 없어.', '아직 확인을 못 했네. 실험을 하나 더 해 보자.'],
+      judgeHint: ['내가 본 카드 중에는 온도가 높으면서 파란빛인 카드가 없어.', '아직 확인을 못 했네. 실험을 하나 더 해 보자.'],
       wrong: function (b, n) {
         if (n.b !== 'H') return '이건 온도가 낮을 때의 실험이야. 온도가 높을 때는 아직 모르겠어…';
         if (n.a === 'R') return '빨간빛에 온도가 높은 카드는 벌써 있어. 새로 알게 된 게 없어…';
@@ -456,18 +456,18 @@ function runTask(mkey, idx, done) {
 
   function draw() {
     var designing = ph === 'base' || ph === 'set' || ph === 'predict' || (ph === 'show' && !newCard);
-    var bar = designing ? stepsBar(['비교할 카드 한 장 고르기', '새 실험 정하기', '빛날지 맞혀 보기', '결과 보기'], ph === 'base' ? 0 : ph === 'set' ? 1 : ph === 'predict' ? 2 : 3) : '';
+    var bar = designing ? stepsBar(['나란히 볼 카드 한 장 고르기', '새 실험 정하기', '빛날지 맞혀 보기', '결과 보기'], ph === 'base' ? 0 : ph === 'set' ? 1 : ph === 'predict' ? 2 : 3) : '';
     var preview = (ph === 'set' || ph === 'predict') ? '<div class="card ghost"><span class="cn">새 실험</span>' +
       '<span class="row">' + (sel.a ? '<i class="dot ' + sel.a + '"></i>' : '') + '조명 <b>' + (sel.a ? LAB.a.vals[sel.a] : '?') + '</b></span>' +
       '<span class="row">온도 <b>' + (sel.b ? LAB.b.vals[sel.b] : '?') + '</b></span><span class="res">?</span></div>' : '';
-    var boardHTML = bar + '<div class="panel' + (ph === 'base' ? ' tappable pickme' : '') + '"><h3>📒 PICO의 수첩' + (ph === 'base' ? ' — 카드 한 장을 눌러요' : '') + '</h3><div class="boardRow">' +
+    var boardHTML = bar + '<div class="panel' + (ph === 'base' ? ' tappable pickme' : '') + '"><h3>👀 PICO가 본 실험' + (ph === 'base' ? ' — 카드 한 장을 눌러요' : '') + '</h3><div class="boardRow">' +
       cardsHTML(board, LAB, function (c, i) {
         return { act: ph === 'base' ? 'base' : 'none', cls: (base === i ? 'base' : '') + (c === newCard ? ' new' : ''), hl: hl, tag: c === newCard ? '새 실험' : null };
       }) + (preview ? '<span class="vs">비교</span>' + preview : '') + '</div></div>';
     var body = '';
     if (ph === 'judge') body = '<div class="choices q">' +
-      '<button class="choice" data-act="judge" data-v="enough">이 카드로 알 수 있어</button>' +
-      '<button class="choice" data-act="judge" data-v="need">아직 몰라요. 실험이 더 필요해</button></div>';
+      '<button class="choice" data-act="judge" data-v="enough">응, 이 카드로 알 수 있어</button>' +
+      '<button class="choice" data-act="judge" data-v="need">아직 몰라요. 실험을 더 해야 해</button></div>';
     else if (ph === 'cause') body = '<div class="choices q">' +
       '<button class="choice" data-act="cause" data-v="a">조명 때문이야</button>' +
       '<button class="choice" data-act="cause" data-v="b">온도 때문이야</button></div>';
@@ -515,7 +515,7 @@ function runTask(mkey, idx, done) {
     else { hint(3, '직접 설명'); hl = T.cause; draw(); say(['다른 게 하나뿐이면, 그것 때문이라고 말할 수 있어.', T.teach, T.scope], finish); }
   }
   function toJudge() { ph = 'judge'; draw(); ask(T.q); }
-  function toBase() { ph = 'base'; base = null; newCard = null; sel = { a: null, b: null }; pred = null; st = 'idle'; draw(); ask('새 실험을 하나 해 보자. 먼저, 어느 카드와 비교할지 수첩에서 한 장을 눌러 줘.'); }
+  function toBase() { ph = 'base'; base = null; newCard = null; sel = { a: null, b: null }; pred = null; st = 'idle'; draw(); ask('PICO에게 보여 줄 실험을 하나 하자. 먼저, 새 실험과 나란히 볼 카드를 한 장 눌러 줘.'); }
 
   function explain(b, n, d) {
     var name = LAB[d[0]].name;
@@ -650,7 +650,7 @@ steps.m1b = function () {
 steps.m1c = function () {
   where('미션 1 · 자유 실험');
   freeLab({ key: 'm1', ore: 'A', mission: S.run.log.m1, feedback: true, goal: '목표: 광석이 무엇 때문에 빛나는지 알아내기', nextLabel: '실험 끝! PICO 부르기 ▶',
-    prompt: '조명과 온도를 골라서 마음껏 실험해 봐. 다 되면 나를 불러 줘!',
+    prompt: '나는 엔진실을 보고 올게. 조명과 온도를 골라서 마음껏 실험해 봐. 다 되면 나를 불러 줘!',
     onNext: function () { goStep('m1d'); } });
 };
 steps.m1d = function () {
@@ -660,14 +660,16 @@ steps.m1d = function () {
     ans: function (el) {
       if (!S.run.log.m1.beliefAnswer) S.run.log.m1.beliefAnswer = { answer: el.textContent, at: now() };
       ev('m1.belief', { answer: el.textContent });
-      say(['알겠어! 이제 증거로 하나씩 확인해 보자.', '내 수첩을 가져올게.'], function () { goStep('m1t1'); });
+      var t = el.textContent;
+      say([/온도/.test(t) ? '온도 때문이라고? 정말?' : /조명/.test(t) ? '조명 때문이라고? 나도 그렇게 생각했어!' : '아직 모르겠구나. 괜찮아!',
+           '그럼 나한테도 증거를 보여 줘. 같이 확인해 보자!'], function () { goStep('m1t1'); });
     }
   });
-  ask('광석은 무엇 때문에 빛나는 것 같아?');
+  ask('다녀왔어! 광석은 무엇 때문에 빛나는 것 같아?');
 };
-steps.m1t1 = function () { where('미션 1 · 확인 ①'); runTask('m1', 0, function () { goStep('m1t2'); }); };
-steps.m1t2 = function () { where('미션 1 · 확인 ②'); runTask('m1', 1, function () { goStep('m1t3'); }); };
-steps.m1t3 = function () { where('미션 1 · 확인 ③'); runTask('m1', 2, function () { goStep('m1e'); }); };
+steps.m1t1 = function () { where('미션 1 · PICO에게 증거 보여 주기 ①'); runTask('m1', 0, function () { goStep('m1t2'); }); };
+steps.m1t2 = function () { where('미션 1 · PICO에게 증거 보여 주기 ②'); runTask('m1', 1, function () { goStep('m1t3'); }); };
+steps.m1t3 = function () { where('미션 1 · PICO에게 증거 보여 주기 ③'); runTask('m1', 2, function () { goStep('m1e'); }); };
 steps.m1e = function () {
   where('미션 1 · 엔진실');
   engine('m1', 'A', '이제 엔진에 광석을 넣자. 조명과 온도를 어떻게 할까?', ['빛난다! 주 에너지가 돌아왔어!', '대장 덕분이야!'], function () { goStep('m1f'); });
@@ -687,17 +689,17 @@ steps.m2a = function () {
     picoRuns('m2', 'B', [['R', 'H'], ['B', 'L']], ['빛났다! 이번엔 온도가 낮았지.', '온도가 낮아서 빛난 거야! 맞지?'], function () { goStep('m2t1'); });
   });
 };
-steps.m2t1 = function () { where('미션 2 · 확인 ①'); runTask('m2', 0, function () { goStep('m2c'); }); };
+steps.m2t1 = function () { where('미션 2 · PICO에게 증거 보여 주기 ①'); runTask('m2', 0, function () { goStep('m2c'); }); };
 steps.m2c = function () {
   where('미션 2 · 자유 실험');
   var cards = S.run.cards.m2;
   if (cards.length < 2) { cards.length = 0; cards.push(mk('B', 'R', 'H'), mk('B', 'B', 'L')); }
   freeLab({ key: 'm2', ore: 'B', mission: S.run.log.m2, feedback: false, goal: '목표: 새 광석이 무엇 때문에 빛나는지 알아내기', nextLabel: '실험 끝! PICO 부르기 ▶',
-    prompt: '더 해 보고 싶은 실험이 있으면 마음껏 해 봐. 다 되면 나를 불러 줘!',
+    prompt: '나는 예비 엔진을 보고 올게. 더 해 보고 싶은 실험이 있으면 마음껏 해 봐. 다 되면 나를 불러 줘!',
     onNext: function () { goStep('m2t2'); } });
 };
-steps.m2t2 = function () { where('미션 2 · 확인 ②'); runTask('m2', 1, function () { goStep('m2t3'); }); };
-steps.m2t3 = function () { where('미션 2 · 확인 ③'); runTask('m2', 2, function () { goStep('m2e'); }); };
+steps.m2t2 = function () { where('미션 2 · PICO에게 증거 보여 주기 ②'); runTask('m2', 1, function () { goStep('m2t3'); }); };
+steps.m2t3 = function () { where('미션 2 · PICO에게 증거 보여 주기 ③'); runTask('m2', 2, function () { goStep('m2e'); }); };
 steps.m2e = function () {
   where('미션 2 · 예비 엔진실');
   engine('m2', 'B', '예비 엔진에 광석을 넣자. 조명과 온도를 어떻게 할까?', ['빛난다! 예비 에너지도 가득 찼어!'], function () { goStep('m2f'); });
