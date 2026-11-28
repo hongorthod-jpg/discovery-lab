@@ -193,3 +193,6 @@ small { font-weight: 600; }
 @media (max-width: 680px) { #brand { display: none; } }
 
 .noteMsg { margin: 0; background: #e6ecff; color: #26335f; border-radius: 14px; padding: 8px 12px; font-weight: 800; }
+
+/* 2주차(로봇 수리소)로 가는 링크 */
+#wk2 { color: #cfe0ff; text-decoration: none; font-weight: 800; font-size: 15px; background: #ffffff1c; padding: 8px 12px; border-radius: 14px; white-space: nowrap; }
