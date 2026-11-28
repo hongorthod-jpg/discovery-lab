@@ -16,7 +16,7 @@ var PARTS = {
   battery: { name: '배터리', desc: '전기를 준다' },
   motor:   { name: '모터', desc: '움직이게 한다' },
   sensor:  { name: '센서', desc: '주변을 살핀다' },
-  chip:    { name: '제어 칩', desc: '생각하고 명령한다' }
+  chip:    { name: '제어 칩', desc: '생각하고 명령한다', obj: '제어 칩을' }
 };
 var ALL = ['battery', 'motor', 'sensor', 'chip'];
 /* 증상 규칙: 화면에 그대로 보여 주는 것만 판정에 쓴다. 숨은 규칙은 없다.
@@ -313,7 +313,7 @@ function submitDiagnosis(part) {
   save(); sfx.submit();
   var cls = ok ? 'ok' : j.outcome === '증거 부족' ? 'mid' : 'bad';
   var more = ok && !L.done;   // 연속 성공이 더 필요한 로봇
-  var body = ok ? '<div class="robotBox st-works">' + robotPic(def.id, true) + '</div><p class="sub">' + PARTS[part].name + '를 새것으로 바꿨어요.' + (L.done ? (def.bonus ? '' : ' 도감에 등록!') : ' 한 대 더! (' + L.streak + ' / ' + def.need + ')') + '</p>'
+  var body = ok ? '<div class="robotBox st-works">' + robotPic(def.id, true) + '</div><p class="sub">' + (PARTS[part].obj || PARTS[part].name + '를') + ' 새것으로 바꿨어요.' + (L.done ? (def.bonus ? '' : ' 도감에 등록!') : ' 한 대 더! (' + L.streak + ' / ' + def.need + ')') + '</p>'
     : j.outcome === '증거 부족' ? '<p class="sub">아직 다른 부품이 원인일 수도 있었어요.</p>'
     : '<p class="sub">고장 난 부품은 <b>' + PARTS[c.fault].name + '</b>였어요.</p>';
   var btn = ok ? (L.done ? (def.bonus || S.run.level === LEVELS.length - 1 ? '도감 보기 ▶' : '다음 로봇 ▶') : '다음 고장 ▶') : '새 로봇으로 다시 ▶';
