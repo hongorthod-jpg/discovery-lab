@@ -167,6 +167,47 @@ var sfx = {
   lift: function () { tone([90, 110, 140, 180, 240, 320], 0.3, 'sawtooth'); }
 };
 
+/* ───────── 이미지 에셋 (없거나 못 불러오면 기존 CSS·SVG 그림을 그대로 쓴다) ───────── */
+var ART = {
+  bg_crash: 'assets/backgrounds/bg_crash.webp', bg_lab: 'assets/backgrounds/bg_lab.webp', bg_launch: 'assets/backgrounds/bg_launch.webp',
+  pico_normal: 'assets/characters/pico_normal.png', pico_happy: 'assets/characters/pico_happy.png', pico_thinking: 'assets/characters/pico_thinking.png',
+  pico_confused: 'assets/characters/pico_confused.png', pico_surprised: 'assets/characters/pico_surprised.png',
+  crystal_a_off: 'assets/crystals/crystal_a_off.png', crystal_a_on: 'assets/crystals/crystal_a_on.png',
+  crystal_b_off: 'assets/crystals/crystal_b_off.png', crystal_b_on: 'assets/crystals/crystal_b_on.png',
+  reactor: 'assets/equipment/reactor.png', logo: 'assets/ui/logo.png'
+};
+var ART_OK = {};
+function art(name) { return ART_OK[name] ? ART[name] : null; }
+function loadArt(done) {
+  var names = Object.keys(ART), left = names.length, fired = false;
+  function fin() { if (!fired) { fired = true; done(); } }
+  names.forEach(function (n) {
+    var im = new Image();
+    im.onload = function () { ART_OK[n] = im.naturalWidth > 0; if (--left === 0) fin(); };
+    im.onerror = function () { ART_OK[n] = false; if (--left === 0) fin(); };
+    im.src = ART[n];
+  });
+  setTimeout(fin, 2500);   // 너무 오래 걸리면 기다리지 않고 시작한다
+}
+function setBg(name) {
+  var src = art('bg_' + name);
+  document.body.style.backgroundImage = src ? 'linear-gradient(#0b123099, #0b1230cc), url("' + src + '")' : '';
+  document.body.classList.toggle('artBg', !!src);
+}
+function mood(m) {
+  var src = art('pico_' + m) || art('pico_normal'), im = $('#picoImg');
+  if (!im) return;
+  if (src) { if (im.getAttribute('src') !== src) im.setAttribute('src', src); im.hidden = false; $('#pico').classList.add('art'); }
+  else { im.hidden = true; $('#pico').classList.remove('art'); }
+}
+function moodFor(t) {
+  if (/어라|어\?|어, |예측과 달라/.test(t)) return 'surprised';
+  if (/헷갈|모르겠|성급|왜 안/.test(t)) return 'confused';
+  if (/멋져|빛난다|빛났다|맞아|고마워|덕분|출발|좋아|예측대로|가득/.test(t)) return 'happy';
+  if (/\?$|까\?|볼래/.test(t)) return 'thinking';
+  return 'normal';
+}
+
 /* ───────── 화면 기본 ───────── */
 var stage = $('#stage'), tt = $('#tt'), tb = $('#tb'), talk = $('#talk');
 var H = {};   // 현재 장면의 버튼 처리
@@ -192,7 +233,7 @@ function say(lines, then) {
     G.next = G.skip = null; then();
   }
   function show() {
-    tt.textContent = lines[i]; hop();
+    tt.textContent = lines[i]; mood(moodFor(lines[i])); hop();
     tb.innerHTML = '<button data-act="replay">🔊 다시 듣기</button>' +
       (i < lines.length - 1 ? '<button data-act="skip">⏭ 건너뛰기</button>' : '') +
       '<button class="go" data-act="next">다음 ▶</button>';
@@ -205,11 +246,11 @@ function say(lines, then) {
 /* PICO가 묻고 기다린다 (아이가 생각하는 동안은 조용하다) */
 function ask(text) {
   stage.classList.remove('wait'); talk.classList.remove('empty');
-  tt.textContent = text; hop();
+  tt.textContent = text; mood('thinking'); hop();
   tb.innerHTML = '<button data-act="replay">🔊 다시 듣기</button>';
   speak(text);
 }
-function quiet() { hush(); stage.classList.remove('wait'); talk.classList.add('empty'); tt.textContent = ''; tb.innerHTML = ''; }
+function quiet() { mood('normal'); hush(); stage.classList.remove('wait'); talk.classList.add('empty'); tt.textContent = ''; tb.innerHTML = ''; }
 G.replay = function () { speak(lastSaid); };
 G.sound = function () { S.voice = !S.voice; if (!S.voice) hush(); $('#snd').classList.toggle('off', !S.voice); $('#snd').textContent = S.voice ? '🔊' : '🔇'; save(); };
 
@@ -218,9 +259,12 @@ var ORE_SVG = '<svg viewBox="0 0 130 120"><polygon points="65,4 104,34 120,84 84
   '<polygon points="65,4 104,34 70,56 26,32" fill="#fff" opacity=".35"/><polygon points="70,56 104,34 120,84 84,116" fill="#000" opacity=".18"/>' +
   '<polygon points="70,56 84,116 40,116 10,80" fill="#000" opacity=".08"/></svg>';
 function bench(sel, ore, st, label) {
-  return '<div class="bench st-' + st + '"><span class="benchLabel">' + (label || '실험대') + '</span>' +
+  var k = 'crystal_' + ore.toLowerCase(), on = art(k + '_on'), off = art(k + '_off'), reactor = art('reactor');
+  var oreIn = (on && off) ? '<img class="oreImg off" alt="" src="' + off + '"><img class="oreImg on" alt="" src="' + on + '">' : ORE_SVG;
+  return '<div class="bench st-' + st + (reactor ? ' hasReactor' : '') + '"><span class="benchLabel">' + (label || '실험대') + '</span>' +
+    (reactor ? '<img class="reactor" alt="" src="' + reactor + '">' : '') +
     '<div class="lamp l-' + (sel.a || 'x') + '"><div class="lampHead"></div><div class="beam"></div></div>' +
-    '<div class="ore ore-' + ore + '">' + ORE_SVG + '</div>' +
+    '<div class="ore ore-' + ore + ((on && off) ? ' art' : '') + '">' + oreIn + '</div>' +
     '<div class="plate p-' + (sel.b || 'x') + '">' + (sel.b === 'H' ? '🔥 온도 높음' : sel.b === 'L' ? '❄️ 온도 낮음' : '온도') + '</div>' +
     '<div class="resTag">' + (st === 'lit' ? '✨ 빛나요!' : st === 'dark' ? '안 빛나요' : st === 'run' ? '두근두근…' : '') + '</div></div>';
 }
@@ -249,13 +293,14 @@ function label(c, dom) { dom = dom || LAB; return dom.a.vals[c.a] + '·' + dom.b
 
 /* ───────── 장면 진행 ───────── */
 var steps = {};
-function go(id) { S.run.pos = id; save(); steps[id](); }
+function bgFor(id) { return /^pro/.test(id) ? 'crash' : /^end/.test(id) ? 'launch' : 'lab'; }
+function go(id) { S.run.pos = id; save(); setBg(bgFor(id)); steps[id](); }
 
 /* 타이틀 */
 steps.title = function () {
-  where(''); quiet();
+  where(''); quiet(); setBg('crash');
   var saved = S.run.events.length > 0;
-  setStage('<div class="title"><div class="rocket">🚀</div><h1>DISCOVERY LAB</h1><h2>멈춰버린 우주선</h2>' +
+  setStage('<div class="title">' + (art('logo') ? '<img class="logo" alt="DISCOVERY LAB" src="' + art('logo') + '">' : '<div class="rocket">🚀</div><h1>DISCOVERY LAB</h1>') + '<h2>멈춰버린 우주선</h2>' +
     '<div class="choices">' +
     (saved ? '<button class="big" data-act="resume">이어서 하기</button><button class="big alt" data-act="fresh">처음부터 하기</button>'
            : '<button class="big" data-act="start">시작하기</button>') +
@@ -271,7 +316,7 @@ function goStep(id) { S.run.resume = id; go(id); }
 var DOOR_CARDS = [{ a: 'U', b: 'L', r: false }, { a: 'D', b: 'R', r: true }];
 steps.pro1 = function () {
   where('프롤로그');
-  setStage('<div class="scene"><span class="crash">🚀</span>💥<small>낯선 별에 불시착!</small></div>');
+  setStage('<div class="scene">' + (art('bg_crash') ? '' : '<span class="crash">🚀</span>💥') + '<small>낯선 별에 불시착!</small></div>');
   say(['쿵! 우주선이 낯선 별에 떨어졌어.', '나는 탐사 로봇 PICO야. 너는 우리 대장 연구원!', '연구실에 가야 하는데, 문이 고장 났어.'], function () { goStep('pro2'); });
 };
 function doorView(extra) {
@@ -655,7 +700,7 @@ steps.end1 = function () {
   where('우주선 이륙');
   S.run.log.ending.reached = true; S.run.log.ending.reachedAt = S.run.log.ending.reachedAt || now(); save();
   sfx.lift();
-  setStage('<div class="scene"><span class="liftoff">🚀</span><small>3, 2, 1… 출발!</small></div>');
+  setStage('<div class="scene">' + (art('bg_launch') ? '' : '<span class="liftoff">🚀</span>') + '<small>3, 2, 1… 출발!</small></div>');
   say(['우주선이 날아오른다!', '대장이 증거를 찾아 준 덕분이야. 고마워!', '연구 노트를 같이 볼까?'], function () { goStep('end2'); });
 };
 var REAL = [
@@ -796,7 +841,7 @@ G.pwipe = function () {
 };
 
 /* ───────── 시작 ───────── */
-window.DL = { ORES: ORES, TASKS: TASKS, evalDesign: evalDesign, status: status, state: function () { return S; } };
+window.DL = { art: ART_OK, ORES: ORES, TASKS: TASKS, evalDesign: evalDesign, status: status, state: function () { return S; } };
 $('#snd').classList.toggle('off', !S.voice); $('#snd').textContent = S.voice ? '🔊' : '🔇';
-steps.title();
+loadArt(function () { mood('normal'); steps.title(); });
 })();

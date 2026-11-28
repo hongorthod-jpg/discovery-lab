@@ -72,7 +72,7 @@ async function report(page) {
 (async () => {
   const browser = await chromium.launch();
   const errors = [];
-  const fresh = async (opt) => { const c = await browser.newContext(Object.assign({ viewport: { width: 1024, height: 768 } }, opt || {})); const p = await c.newPage(); p.on('pageerror', e => errors.push(e.message)); p.on('console', m => m.type() === 'error' && errors.push(m.text())); await p.goto(URL); return p; };
+  const fresh = async (opt) => { const c = await browser.newContext(Object.assign({ viewport: { width: 1024, height: 768 } }, opt || {})); const p = await c.newPage(); p.on('pageerror', e => errors.push(e.message)); p.on('console', m => m.type() === 'error' && !/Failed to load resource/.test(m.text()) && errors.push(m.text())); await p.goto(URL); return p; };
 
   console.log('규칙표');
   let page = await fresh();
