@@ -3,44 +3,22 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>DISCOVERY LAB — 멈춰버린 우주선</title>
+<title>DISCOVERY LAB</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <div id="app">
   <header id="top">
     <span id="brand">DISCOVERY LAB</span>
-    <span id="where"></span>
+    <span id="ores"></span>
     <span id="tools">
       <button id="snd" data-act="sound" aria-label="소리 켜기 끄기">🔊</button>
       <button id="gear" data-act="parent" aria-label="보호자">⚙</button>
     </span>
   </header>
   <main id="stage"></main>
-  <footer id="talk">
-    <div id="pico" aria-hidden="true">
-      <img id="picoImg" alt="" hidden>
-      <svg viewBox="0 0 100 110">
-        <line x1="50" y1="6" x2="50" y2="24" stroke="#9fb4d8" stroke-width="4"/>
-        <circle id="picoTip" cx="50" cy="7" r="6" fill="#ffd54a"/>
-        <rect x="14" y="22" width="72" height="62" rx="26" fill="#e9f1ff" stroke="#6f8fd0" stroke-width="4"/>
-        <rect x="24" y="34" width="52" height="30" rx="14" fill="#1b2a4e"/>
-        <circle class="eye" cx="39" cy="49" r="7" fill="#6ff0ff"/>
-        <circle class="eye" cx="61" cy="49" r="7" fill="#6ff0ff"/>
-        <path d="M40 72 Q50 79 60 72" fill="none" stroke="#6f8fd0" stroke-width="3" stroke-linecap="round"/>
-        <rect x="4" y="44" width="10" height="22" rx="5" fill="#6f8fd0"/>
-        <rect x="86" y="44" width="10" height="22" rx="5" fill="#6f8fd0"/>
-        <rect x="30" y="86" width="14" height="16" rx="5" fill="#6f8fd0"/>
-        <rect x="56" y="86" width="14" height="16" rx="5" fill="#6f8fd0"/>
-      </svg>
-      <span id="picoName">PICO</span>
-    </div>
-    <div id="bubble">
-      <p id="tt"></p>
-      <div id="tb"></div>
-    </div>
-  </footer>
 </div>
+<div id="modal" hidden></div>
 <div id="overlay" hidden></div>
 <script src="game.js"></script>
 </body>
