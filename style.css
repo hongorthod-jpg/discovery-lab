@@ -168,3 +168,20 @@ small { font-weight: 600; }
 .verdict.mid { color: #ffd98a; }
 .cost { margin: 0; text-align: center; font-size: 26px; font-weight: 800; color: #ff9c9c; }
 #overlay input[type=number] { width: 70px; margin-right: 10px; }
+
+/* v0.5: 조건마다 [값 / 값 / 상관없음]을 고르는 법칙, 기록 머리줄 */
+.opt.v-any { background: #e4e6ee; color: #454d68; }
+.chip.v-any { background: #e4e6ee; color: #454d68; }
+.sentence.small2 { font-size: 22px; line-height: 1.7; }
+.sentence small { display: block; font-size: 14px; color: #9fb4d8; }
+.sentence .blank { min-width: 70px; margin-right: 8px; }
+#modal .grp > span { width: 56px; }
+#modal .opt { min-height: 58px; font-size: 20px; }
+.note { margin: 0; text-align: center; color: #ffd98a; font-weight: 700; }
+.recHead { display: flex; gap: 8px; padding: 0 14px; font-size: 13px; color: #9fb4d8; font-weight: 700; }
+.recHead b { min-width: 26px; } .recHead span { min-width: 58px; text-align: center; } .recHead .r { margin-left: auto; min-width: 84px; }
+.recs li .chip { min-width: 58px; text-align: center; }
+#goal .form .blank { min-width: 44px; }
+.ore-ore4 { color: #ff7fb0; }
+
+.nw { white-space: nowrap; display: inline-block; }
