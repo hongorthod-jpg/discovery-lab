@@ -1,0 +1,802 @@
+/* DISCOVERY LAB — 에피소드 1: 멈춰버린 우주선
+   서버·빌드·외부 라이브러리 없이 index.html만 열면 실행된다. */
+(function () {
+'use strict';
+
+var FAST = /[?&]fast=1/.test(location.search);   // 점검용: 연출 시간을 줄인다
+var KEY = 'discoveryLab.v1';
+function ms(n) { return FAST ? 20 : n; }
+function $(s) { return document.querySelector(s); }
+function now() { return new Date().toISOString(); }
+
+/* ───────── 가상 실험 규칙 (게임 속 규칙이며 실제 자연법칙이 아니다) ───────── */
+var ORES = {
+  A: function (light, temp) { return temp === 'H'; },   // 원인: 온도
+  B: function (light, temp) { return light === 'B'; }   // 원인: 조명
+};
+var LAB = {
+  a: { name: '조명', topic: '조명은', vals: { R: '빨강', B: '파랑' }, order: ['R', 'B'] },
+  b: { name: '온도', topic: '온도는', vals: { L: '낮음', H: '높음' }, order: ['L', 'H'] },
+  yes: '✨ 빛나요', no: '안 빛나요'
+};
+var DOOR = {
+  a: { name: '손잡이', vals: { U: '위', D: '아래' }, order: ['U', 'D'] },
+  b: { name: '스위치', vals: { L: '왼쪽', R: '오른쪽' }, order: ['L', 'R'] },
+  yes: '🚪 열려요', no: '🔒 안 열려요'
+};
+function mk(ore, a, b, by) { return { a: a, b: b, r: ORES[ore](a, b), by: by || 'pico' }; }
+function diffOf(x, y) { var d = []; if (x.a !== y.a) d.push('a'); if (x.b !== y.b) d.push('b'); return d; }
+
+/* ───────── 검증 과제 ─────────
+   D: 증거가 모자라 실험을 설계해야 하는 과제 / S: 증거가 이미 충분한 과제 */
+var TASKS = {
+  m1: [
+    { id: 'm1t1', type: 'D', ore: 'A', label: 'PICO의 주장 “파란빛 때문에 빛난다” 확인하기',
+      board: [['R', 'L'], ['B', 'H']],
+      intro: ['내 수첩에는 이 두 장이 있어.', '나는 “파란빛 때문에 빛난다”고 적어 놨어.', '나는 수첩에 있는 카드만 믿어!'],
+      q: '이 두 장만 보고 “파란빛 때문”이라고 말해도 될까?',
+      judgeHint: ['음… 그런데 두 카드는 조명도 다르고 온도도 달라.', '온도 때문일 수도 있지 않을까? 실험을 하나 더 해 보자.'],
+      lead: '기준 카드와 딱 하나만 다르게 하려면, 무엇을 그대로 두어야 할까?',
+      demo: { base: 0, nw: ['B', 'L'] },
+      verdict: '“파란빛 때문”이라고 한 건 내가 성급했어!' },
+    { id: 'm1t2', type: 'S', ore: 'A', label: '빨강·낮음과 빨강·높음 두 장으로 판단하기',
+      board: [['R', 'L'], ['R', 'H']], cause: 'b',
+      intro: ['이번엔 내가 조심해서 실험했어!', '수첩의 이 두 장을 봐 줘.'],
+      q: '이 두 장으로, 무엇 때문에 달라졌는지 알 수 있을까?',
+      right: '맞아! 두 카드에서 다른 건 온도 하나뿐이야.',
+      teach: '이 두 장에서는 온도 때문이야!',
+      scope: '빨간빛일 때는, 온도가 높아야 빛난다는 걸 알았어.' },
+    { id: 'm1t3', type: 'D', ore: 'A', label: '파란빛일 때도 온도 때문에 달라지는지 확인하기',
+      board: [['R', 'L'], ['R', 'H'], ['B', 'H']], need: ['B', 'L'], cond: 'b',
+      intro: ['그런데 궁금한 게 있어.', '빨간빛에서만 온도를 바꿔 봤잖아. 파란빛일 때도 그럴까?'],
+      q: '파란빛일 때도 온도 때문에 달라지는지, 이 카드들로 알 수 있을까?',
+      judgeHint: ['수첩에는 파란빛이면서 온도가 낮은 카드가 없어.', '아직 확인을 못 했네. 실험을 하나 더 해 보자.'],
+      wrong: function (b, n) {
+        if (n.a !== 'B') return '이건 빨간빛일 때의 실험이야. 파란빛일 때는 아직 모르겠어…';
+        if (n.b === 'H') return '파란빛에 온도가 높은 카드는 벌써 있어. 새로 알게 된 게 없어…';
+        return '새 실험은 좋아 보여! 그런데 기준 카드랑은 조명이 달라. 온도만 다른 짝이어야 비교할 수 있어.';
+      },
+      lead: '파란빛일 때를 알고 싶어. 조명은 파랑 그대로 두고, 온도만 다른 짝을 만들려면?',
+      demo: { base: 2, nw: ['B', 'L'] },
+      verdict: '빨간빛일 때도 파란빛일 때도, 온도가 높아야 빛나!' }
+  ],
+  m2: [
+    { id: 'm2t1', type: 'D', ore: 'B', label: 'PICO의 주장 “온도가 낮아서 빛난다” 확인하기',
+      board: [['R', 'H'], ['B', 'L']],
+      intro: [],
+      q: '이 두 장만 보고 “온도가 낮아서”라고 말해도 될까?',
+      judgeHint: ['음… 그런데 두 카드는 온도도 다르고 조명도 달라.', '조명 때문일 수도 있지 않을까? 실험을 하나 더 해 보자.'],
+      lead: '기준 카드와 딱 하나만 다르게 하려면, 무엇을 그대로 두어야 할까?',
+      demo: { base: 0, nw: ['R', 'L'] },
+      verdict: '“온도가 낮아서”라고 한 건 내가 성급했어!' },
+    { id: 'm2t2', type: 'S', ore: 'B', label: '파랑·낮음과 빨강·낮음 두 장으로 판단하기',
+      board: [['B', 'L'], ['R', 'L']], cause: 'a',
+      intro: ['수첩에서 두 장을 골라 왔어.', '이 두 장을 봐 줘.'],
+      q: '이 두 장으로, 무엇 때문에 달라졌는지 알 수 있을까?',
+      right: '맞아! 두 카드에서 다른 건 조명 하나뿐이야.',
+      teach: '이 두 장에서는 조명 때문이야!',
+      scope: '온도가 낮을 때는, 파란빛이어야 빛난다는 걸 알았어.' },
+    { id: 'm2t3', type: 'D', ore: 'B', label: '온도가 높을 때도 조명 때문에 달라지는지 확인하기',
+      board: [['B', 'L'], ['R', 'L'], ['R', 'H']], need: ['B', 'H'], cond: 'a',
+      intro: ['예비 엔진은 뜨거워질 수도 있어.', '온도가 높을 때도 똑같을까?'],
+      q: '온도가 높을 때도 조명 때문에 달라지는지, 이 카드들로 알 수 있을까?',
+      judgeHint: ['수첩에는 온도가 높으면서 파란빛인 카드가 없어.', '아직 확인을 못 했네. 실험을 하나 더 해 보자.'],
+      wrong: function (b, n) {
+        if (n.b !== 'H') return '이건 온도가 낮을 때의 실험이야. 온도가 높을 때는 아직 모르겠어…';
+        if (n.a === 'R') return '빨간빛에 온도가 높은 카드는 벌써 있어. 새로 알게 된 게 없어…';
+        return '새 실험은 좋아 보여! 그런데 기준 카드랑은 온도가 달라. 조명만 다른 짝이어야 비교할 수 있어.';
+      },
+      lead: '온도가 높을 때를 알고 싶어. 온도는 높음 그대로 두고, 조명만 다른 짝을 만들려면?',
+      demo: { base: 2, nw: ['B', 'H'] },
+      verdict: '온도가 낮을 때도 높을 때도, 파란빛이어야 빛나!' }
+  ]
+};
+
+/* 설계가 적절한가: 기준 카드와 조건 하나만 다르고, 과제가 요구하는 조건·조합에 맞는가 */
+function evalDesign(task, base, nw) {
+  var d = diffOf(base, nw);
+  var ok = d.length === 1;
+  if (ok && task.cond && d[0] !== task.cond) ok = false;
+  if (ok && task.need && (nw.a !== task.need[0] || nw.b !== task.need[1])) ok = false;
+  return { valid: ok, changed: d };
+}
+
+/* ───────── 저장 (실패해도 게임은 계속된다) ───────── */
+function newMission() {
+  return { started: false, done: false, picoClaimResponse: null, freeExperiments: [], comparisons: [],
+           beliefAnswer: null, tasks: {}, engineTries: [] };
+}
+function newRun() {
+  return { id: Date.now(), startedAt: now(), lastAt: now(), pos: 'title',
+           cards: { m1: [], m2: [], freeA: [], freeB: [] },
+           log: { prologue: { firstCauseAnswer: null, nextExperiment: null },
+                  m1: newMission(), m2: newMission(),
+                  ending: { reached: false, realWorld: {} } },
+           events: [] };
+}
+function load() {
+  try { var s = JSON.parse(localStorage.getItem(KEY)); if (s && s.v === 1 && s.run) return s; } catch (e) {}
+  return null;
+}
+var S = load() || { v: 1, run: newRun(), history: [], voice: true };
+function save() {
+  S.run.lastAt = now();
+  try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
+}
+function ev(type, data) { var o = data || {}; o.type = type; o.at = now(); S.run.events.push(o); save(); }
+
+/* ───────── 소리 ───────── */
+var lastSaid = '';
+function speak(t) {
+  lastSaid = t;
+  if (!S.voice) return;
+  try {
+    if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') return;
+    speechSynthesis.cancel();
+    var u = new SpeechSynthesisUtterance(t.replace(/[“”…]/g, ' '));
+    u.lang = 'ko-KR'; u.rate = 0.95; u.pitch = 1.35;
+    var vs = speechSynthesis.getVoices().filter(function (v) { return /^ko/i.test(v.lang); });
+    if (vs[0]) u.voice = vs[0];
+    speechSynthesis.speak(u);
+  } catch (e) {}
+}
+function hush() { try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch (e) {} }
+var actx = null;
+function tone(freqs, dur, type) {
+  if (!S.voice) return;
+  try {
+    var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    actx = actx || new AC();
+    var t = actx.currentTime;
+    freqs.forEach(function (f, i) {
+      var o = actx.createOscillator(), g = actx.createGain();
+      o.type = type || 'sine'; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t + i * dur);
+      g.gain.exponentialRampToValueAtTime(0.12, t + i * dur + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + (i + 1) * dur);
+      o.connect(g); g.connect(actx.destination);
+      o.start(t + i * dur); o.stop(t + (i + 1) * dur + 0.02);
+    });
+  } catch (e) {}
+}
+var sfx = {
+  tap: function () { tone([520], 0.06, 'triangle'); },
+  glow: function () { tone([523, 659, 784, 1047], 0.13, 'sine'); },
+  dud: function () { tone([180, 140], 0.18, 'sawtooth'); },
+  tool: function () { tone([659, 784, 988, 1319, 1568], 0.12, 'triangle'); },
+  lift: function () { tone([90, 110, 140, 180, 240, 320], 0.3, 'sawtooth'); }
+};
+
+/* ───────── 화면 기본 ───────── */
+var stage = $('#stage'), tt = $('#tt'), tb = $('#tb'), talk = $('#talk');
+var H = {};   // 현재 장면의 버튼 처리
+var G = {};   // 전역 버튼 처리
+document.addEventListener('click', function (e) {
+  var el = e.target.closest ? e.target.closest('[data-act]') : null;
+  if (!el || el.disabled) return;
+  var f = H[el.dataset.act] || G[el.dataset.act];
+  if (f) { sfx.tap(); f(el); }
+});
+function setStage(html, handlers) { stage.innerHTML = html; H = handlers || {}; window.scrollTo(0, 0); }
+function where(t) { $('#where').textContent = t || ''; }
+function hop() { var p = $('#pico'); p.classList.remove('hop'); void p.offsetWidth; p.classList.add('hop'); }
+
+/* PICO가 차례로 말한다. 다시 듣기 · 건너뛰기 · 다음 */
+function say(lines, then) {
+  lines = (lines || []).filter(Boolean);
+  if (!lines.length) { then(); return; }
+  var i = 0;
+  stage.classList.add('wait'); talk.classList.remove('empty');
+  function end() {
+    hush(); stage.classList.remove('wait'); tb.innerHTML = '';
+    G.next = G.skip = null; then();
+  }
+  function show() {
+    tt.textContent = lines[i]; hop();
+    tb.innerHTML = '<button data-act="replay">🔊 다시 듣기</button>' +
+      (i < lines.length - 1 ? '<button data-act="skip">⏭ 건너뛰기</button>' : '') +
+      '<button class="go" data-act="next">다음 ▶</button>';
+    speak(lines[i]);
+  }
+  G.next = function () { hush(); i++; if (i >= lines.length) end(); else show(); };
+  G.skip = end;
+  show();
+}
+/* PICO가 묻고 기다린다 (아이가 생각하는 동안은 조용하다) */
+function ask(text) {
+  stage.classList.remove('wait'); talk.classList.remove('empty');
+  tt.textContent = text; hop();
+  tb.innerHTML = '<button data-act="replay">🔊 다시 듣기</button>';
+  speak(text);
+}
+function quiet() { hush(); stage.classList.remove('wait'); talk.classList.add('empty'); tt.textContent = ''; tb.innerHTML = ''; }
+G.replay = function () { speak(lastSaid); };
+G.sound = function () { S.voice = !S.voice; if (!S.voice) hush(); $('#snd').classList.toggle('off', !S.voice); $('#snd').textContent = S.voice ? '🔊' : '🔇'; save(); };
+
+/* ───────── 그리기 도구 ───────── */
+var ORE_SVG = '<svg viewBox="0 0 130 120"><polygon points="65,4 104,34 120,84 84,116 40,116 10,80 26,32" fill="currentColor"/>' +
+  '<polygon points="65,4 104,34 70,56 26,32" fill="#fff" opacity=".35"/><polygon points="70,56 104,34 120,84 84,116" fill="#000" opacity=".18"/>' +
+  '<polygon points="70,56 84,116 40,116 10,80" fill="#000" opacity=".08"/></svg>';
+function bench(sel, ore, st, label) {
+  return '<div class="bench st-' + st + '"><span class="benchLabel">' + (label || '실험대') + '</span>' +
+    '<div class="lamp l-' + (sel.a || 'x') + '"><div class="lampHead"></div><div class="beam"></div></div>' +
+    '<div class="ore ore-' + ore + '">' + ORE_SVG + '</div>' +
+    '<div class="plate p-' + (sel.b || 'x') + '">' + (sel.b === 'H' ? '🔥 온도 높음' : sel.b === 'L' ? '❄️ 온도 낮음' : '온도') + '</div>' +
+    '<div class="resTag">' + (st === 'lit' ? '✨ 빛나요!' : st === 'dark' ? '안 빛나요' : st === 'run' ? '두근두근…' : '') + '</div></div>';
+}
+function ctrl(sel, dom, runLabel) {
+  function grp(k) {
+    return '<div class="grp"><span>' + dom[k].name + '</span><div>' + dom[k].order.map(function (v) {
+      return '<button class="opt v-' + v + (sel[k] === v ? ' sel' : '') + '" data-act="set" data-k="' + k + '" data-v="' + v + '">' + dom[k].vals[v] + '</button>';
+    }).join('') + '</div></div>';
+  }
+  return '<div class="ctrl">' + grp('a') + grp('b') +
+    (runLabel ? '<button class="big" data-act="run"' + (sel.a && sel.b ? '' : ' disabled') + '>' + runLabel + '</button>' : '') + '</div>';
+}
+function cardHTML(c, dom, i, o) {
+  o = o || {};
+  var dot = dom === LAB ? '<i class="dot ' + c.a + '"></i>' : '';
+  return '<button class="card ' + (c.r ? 'on' : 'off') + ' ' + (o.cls || '') + '" data-act="' + (o.act || 'card') + '" data-i="' + i + '">' +
+    '<span class="cn">' + (o.tag || ('실험 ' + (i + 1))) + '</span>' +
+    '<span class="row' + (o.hl === 'a' ? ' hl' : '') + '">' + dot + dom.a.name + ' <b>' + dom.a.vals[c.a] + '</b></span>' +
+    '<span class="row' + (o.hl === 'b' ? ' hl' : '') + '">' + dom.b.name + ' <b>' + dom.b.vals[c.b] + '</b></span>' +
+    '<span class="res">' + (c.r ? dom.yes : dom.no) + '</span></button>';
+}
+function cardsHTML(cards, dom, optFn) {
+  return '<div class="cards">' + cards.map(function (c, i) { return cardHTML(c, dom, i, optFn ? optFn(c, i) : null); }).join('') + '</div>';
+}
+function label(c, dom) { dom = dom || LAB; return dom.a.vals[c.a] + '·' + dom.b.vals[c.b]; }
+
+/* ───────── 장면 진행 ───────── */
+var steps = {};
+function go(id) { S.run.pos = id; save(); steps[id](); }
+
+/* 타이틀 */
+steps.title = function () {
+  where(''); quiet();
+  var saved = S.run.events.length > 0;
+  setStage('<div class="title"><div class="rocket">🚀</div><h1>DISCOVERY LAB</h1><h2>멈춰버린 우주선</h2>' +
+    '<div class="choices">' +
+    (saved ? '<button class="big" data-act="resume">이어서 하기</button><button class="big alt" data-act="fresh">처음부터 하기</button>'
+           : '<button class="big" data-act="start">시작하기</button>') +
+    '</div><p class="note">소리가 나와요. 🔊 를 누르면 끌 수 있어요.</p></div>', {
+    start: function () { ev('start'); go('pro1'); },
+    resume: function () { var p = S.run.resume || 'pro1'; go(p); },
+    fresh: function () { S.history.push(S.run); S.run = newRun(); ev('start'); go('pro1'); }
+  });
+};
+function goStep(id) { S.run.resume = id; go(id); }
+
+/* ── 프롤로그 (사전 관찰: 정답·해설·힌트 없음) ── */
+var DOOR_CARDS = [{ a: 'U', b: 'L', r: false }, { a: 'D', b: 'R', r: true }];
+steps.pro1 = function () {
+  where('프롤로그');
+  setStage('<div class="scene"><span class="crash">🚀</span>💥<small>낯선 별에 불시착!</small></div>');
+  say(['쿵! 우주선이 낯선 별에 떨어졌어.', '나는 탐사 로봇 PICO야. 너는 우리 대장 연구원!', '연구실에 가야 하는데, 문이 고장 났어.'], function () { goStep('pro2'); });
+};
+function doorView(extra) {
+  return '<div class="center"><div class="door">🚪</div><div class="panel"><h3>PICO가 해 본 것</h3>' +
+    cardsHTML(DOOR_CARDS, DOOR, function (c, i) { return { tag: (i ? '두 번째' : '첫 번째'), act: 'none' }; }) + '</div>' + (extra || '') + '</div>';
+}
+steps.pro2 = function () {
+  where('프롤로그');
+  setStage(doorView());
+  say(['문에는 손잡이와 스위치가 있어.', '처음엔 손잡이는 위, 스위치는 왼쪽. 문이 안 열렸어.', '그래서 손잡이는 아래로, 스위치는 오른쪽으로 둘 다 바꿨지.', '그랬더니 문이 열렸어!'], function () { goStep('pro3'); });
+};
+steps.pro3 = function () {
+  where('프롤로그');
+  var opts = [['handle', '손잡이를 내려서'], ['switch', '스위치를 오른쪽으로 해서'], ['both', '둘 다 바꿔야 해서'], ['unknown', '아직 알 수 없어']];
+  setStage(doorView('<div class="choices">' + opts.map(function (o) {
+    return '<button class="choice" data-act="ans" data-v="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>'), {
+    ans: function (el) {
+      if (!S.run.log.prologue.firstCauseAnswer) S.run.log.prologue.firstCauseAnswer = { value: el.dataset.v, text: el.textContent, at: now() };
+      ev('prologue.cause', { value: el.dataset.v });
+      goStep('pro4');
+    }
+  });
+  ask('문은 왜 열렸을까? 네 생각을 골라 줘.');
+};
+steps.pro4 = function () {
+  where('프롤로그');
+  var sel = { a: null, b: null };
+  function draw() {
+    setStage(doorView('<div class="panel" style="max-width:520px;margin:12px auto">' + ctrl(sel, DOOR, '이렇게 해 볼래') + '</div>'), {
+      set: function (el) { sel[el.dataset.k] = el.dataset.v; draw(); },
+      run: function () {
+        var rec = { handle: DOOR.a.vals[sel.a], switch: DOOR.b.vals[sel.b],
+                    changedFromFirstTry: diffOf(sel, DOOR_CARDS[0]).length, changedFromSecondTry: diffOf(sel, DOOR_CARDS[1]).length, at: now() };
+        if (!S.run.log.prologue.nextExperiment) S.run.log.prologue.nextExperiment = rec;
+        ev('prologue.next', rec);
+        setStage('<div class="scene">🚪✨<small>연구실로!</small></div>');
+        say(['좋아, 수첩에 적어 뒀어!', '문이 열려 있을 때 얼른 들어가자!'], function () { goStep('m1a'); });
+      }
+    });
+  }
+  draw();
+  ask('확실히 알려면 한 번 더 해 봐야겠어. 다음엔 어떻게 해 볼까?');
+};
+
+/* ── 자유 실험 화면 (미션 1·2, 엔딩 뒤 공통) ── */
+function freeLab(o) {
+  // o: {key, ore, mission(log 또는 null), feedback(bool), nextLabel, onNext, prompt, extraTop}
+  var cards = S.run.cards[o.key], sel = { a: null, b: null }, st = 'idle', picked = [], busy = false, modal = '';
+  function draw() {
+    setStage((o.extraTop || '') + '<div class="lab">' + bench(sel, o.ore, st) + ctrl(sel, LAB, '실험하기') +
+      '<div class="cardsWrap panel tappable"><div class="cardsHead"><h3>실험 카드 — 두 장을 누르면 나란히 볼 수 있어요</h3>' +
+      (o.nextLabel ? '<button class="nextBtn" data-act="nextStep">' + o.nextLabel + '</button>' : '') + '</div>' +
+      (cards.length ? cardsHTML(cards, LAB, function (c, i) { return { cls: picked.indexOf(i) >= 0 ? 'pick' : '' }; }) : '<p class="note">아직 카드가 없어요.</p>') + '</div></div>' +
+      modal, handlers);
+  }
+  var handlers = {
+    set: function (el) { if (busy) return; sel[el.dataset.k] = el.dataset.v; st = 'idle'; draw(); },
+    run: function () {
+      if (busy || !sel.a || !sel.b) return;
+      busy = true; st = 'run'; draw(); quiet();   // 아이가 실험하는 동안 PICO는 조용하다
+      setTimeout(function () {
+        var c = mk(o.ore, sel.a, sel.b, 'child'); c.at = now();
+        var prev = cards[cards.length - 1];
+        cards.push(c);
+        var rec = { light: LAB.a.vals[c.a], temp: LAB.b.vals[c.b], glow: c.r, changedFromPrevious: prev ? diffOf(prev, c).length : null, at: c.at };
+        if (o.mission) o.mission.freeExperiments.push(rec);
+        ev('free.experiment', { where: o.key, light: rec.light, temp: rec.temp, glow: c.r });
+        st = c.r ? 'lit' : 'dark'; (c.r ? sfx.glow : sfx.dud)(); busy = false; draw();
+      }, ms(900));
+    },
+    card: function (el) {
+      var i = +el.dataset.i, k = picked.indexOf(i);
+      if (k >= 0) picked.splice(k, 1); else picked.push(i);
+      if (picked.length === 2) openCompare(); else draw();
+    },
+    cmp: function (el) {
+      var x = cards[picked[0]], y = cards[picked[1]], d = diffOf(x, y), v = el.dataset.v, fb = '적어 뒀어!';
+      if (o.feedback) {   // 미션 1에서만 PICO가 짧게 반응한다
+        if (v === 'unknown') fb = (d.length === 1 && x.r !== y.r) ? '두 카드에서 다른 곳이 몇 군데인지 세어 볼래?' : '그렇구나. 어떤 실험을 더 하면 좋을까?';
+        else if (d.length === 0) fb = '두 카드는 똑같은 실험이야.';
+        else if (x.r === y.r) fb = '어? 두 카드는 결과가 같은데?';
+        else if (d.length === 2) fb = '그런데 두 카드는 조명도 온도도 달라. 나는 헷갈려…';
+        else if (d[0] === v) fb = '오! 두 카드에서 다른 건 그것 하나뿐이네.';
+        else fb = '두 카드에서 무엇이 다른지 다시 볼래?';
+      }
+      var rec = { cardA: label(x), cardB: label(y), glowA: x.r, glowB: y.r, conditionsDifferent: d.length,
+                  answer: v === 'a' ? '조명 때문' : v === 'b' ? '온도 때문' : '아직 알 수 없어', picoFeedbackShown: !!o.feedback, at: now() };
+      if (o.mission) o.mission.comparisons.push(rec);
+      ev('free.compare', rec);
+      modal = compareHTML('<div class="fb">PICO: ' + fb + '</div><div class="choices"><button class="big alt" data-act="closeCmp">닫기</button></div>');
+      draw();
+    },
+    closeCmp: function () { picked = []; modal = ''; draw(); },
+    nextStep: function () { o.onNext(); }
+  };
+  if (o.handlers) Object.keys(o.handlers).forEach(function (k) { handlers[k] = o.handlers[k]; });
+  function compareHTML(inner) {
+    return '<div class="modal"><div><h3>두 카드 나란히 보기</h3><div class="pair">' +
+      cardHTML(cards[picked[0]], LAB, picked[0], { act: 'none' }) + cardHTML(cards[picked[1]], LAB, picked[1], { act: 'none' }) + '</div>' + inner + '</div></div>';
+  }
+  function openCompare() {
+    modal = compareHTML('<p class="center">두 카드를 보고 어떻게 생각해?</p><div class="choices">' +
+      '<button class="choice" data-act="cmp" data-v="a">조명 때문에 달라졌어</button>' +
+      '<button class="choice" data-act="cmp" data-v="b">온도 때문에 달라졌어</button>' +
+      '<button class="choice" data-act="cmp" data-v="unknown">아직 알 수 없어</button></div>' +
+      '<div class="center"><button class="done" data-act="closeCmp">그냥 닫기</button></div>');
+    draw();
+  }
+  draw();
+  if (o.prompt) ask(o.prompt); else quiet();
+}
+
+/* ── 검증 과제 ── */
+function runTask(mkey, idx, done) {
+  var T = TASKS[mkey][idx], M = S.run.log[mkey];
+  var R = M.tasks[T.id] || (M.tasks[T.id] = { id: T.id, kind: T.type === 'D' ? '실험 설계가 필요한 과제' : '증거가 이미 충분한 과제', label: T.label,
+    firstJudgment: null, judgments: [], firstCauseAnswer: null, attempts: [], hintLevel: 0, hints: [], demoShown: false, done: false });
+  if (R.done) { done(); return; }
+  var board = T.board.map(function (p) { return mk(T.ore, p[0], p[1]); });
+  var ph = 'intro', base = null, sel = { a: null, b: null }, pred = null, st = 'idle', hl = null, sFails = 0, newCard = null;
+  var fails = R.attempts.filter(function (a) { return !a.valid; }).length;
+  save();
+
+  function hint(level, kind) {
+    R.hintLevel = Math.max(R.hintLevel, level);
+    R.hints.push({ level: level, kind: kind, at: now() });
+    ev('task.hint', { task: T.id, level: level, kind: kind });
+  }
+  function finish() { R.done = true; R.doneAt = now(); ev('task.done', { task: T.id }); done(); }
+
+  function draw() {
+    var boardHTML = '<div class="panel' + (ph === 'base' ? ' tappable' : '') + '"><h3>📒 PICO의 수첩</h3>' +
+      cardsHTML(board, LAB, function (c, i) {
+        return { act: ph === 'base' ? 'base' : 'none', cls: (base === i ? 'base' : '') + (c === newCard ? ' new' : ''), hl: hl, tag: c === newCard ? '새 실험' : null };
+      }) + '</div>';
+    var body = '';
+    if (ph === 'judge') body = '<div class="choices">' +
+      '<button class="choice" data-act="judge" data-v="enough">이 카드로 알 수 있어</button>' +
+      '<button class="choice" data-act="judge" data-v="need">아직 몰라요. 실험이 더 필요해</button></div>';
+    else if (ph === 'cause') body = '<div class="choices">' +
+      '<button class="choice" data-act="cause" data-v="a">조명 때문이야</button>' +
+      '<button class="choice" data-act="cause" data-v="b">온도 때문이야</button></div>';
+    else if (ph === 'set') body = '<div class="lab" style="margin-top:12px">' + bench(sel, T.ore, 'idle') + ctrl(sel, LAB, '정했어!') + '</div>';
+    else if (ph === 'predict') body = '<div class="lab" style="margin-top:12px">' + bench(sel, T.ore, 'idle') +
+      '<div class="ctrl"><button class="big" data-act="pred" data-v="yes">✨ 빛날 거야</button><button class="big alt" data-act="pred" data-v="no">안 빛날 거야</button></div></div>';
+    else if (ph === 'show') body = '<div class="lab" style="margin-top:12px">' + bench(sel, T.ore, st) + '<div></div></div>';
+    setStage(boardHTML + body, handlers);
+  }
+
+  var handlers = {
+    judge: function (el) {
+      var v = el.dataset.v, txt = v === 'enough' ? '이 카드로 알 수 있어' : '아직 몰라요';
+      R.judgments.push({ answer: txt, at: now() });
+      if (!R.firstJudgment) R.firstJudgment = txt;
+      ev('task.judge', { task: T.id, answer: txt });
+      if (T.type === 'D') {
+        if (v === 'need') toBase();
+        else { hint(1, '반례 제시(증거 판단)'); ph = 'wait'; draw(); say(T.judgeHint, toBase); }
+      } else {
+        if (v === 'enough') { ph = 'cause'; draw(); ask('무엇 때문에 달라졌을까?'); }
+        else sEscalate();
+      }
+    },
+    cause: function (el) {
+      var v = el.dataset.v, txt = LAB[v].name + ' 때문';
+      if (!R.firstCauseAnswer) R.firstCauseAnswer = txt;
+      ev('task.cause', { task: T.id, answer: txt });
+      if (v === T.cause) { ph = 'wait'; draw(); say([T.right, T.scope], finish); }
+      else sEscalate();
+    },
+    base: function (el) {
+      base = +el.dataset.i; sel = { a: null, b: null }; ph = 'set'; draw();
+      ask('새 실험은 어떻게 할까? 조명과 온도를 정해 줘.');
+    },
+    set: function (el) { sel[el.dataset.k] = el.dataset.v; draw(); },
+    run: function () { if (!sel.a || !sel.b) return; ph = 'predict'; draw(); ask('빛날까? 먼저 맞혀 봐.'); },
+    pred: function (el) { pred = el.dataset.v === 'yes'; execute(false); }
+  };
+
+  function sEscalate() {
+    sFails++; ph = 'wait';
+    if (sFails === 1) { hint(1, '유도 질문'); draw(); say(['두 카드에서 다른 곳이 몇 군데인지 세어 볼래?'], toJudge); }
+    else if (sFails === 2) { hint(2, '다른 조건 강조 표시'); hl = T.cause; draw(); say(['다른 곳에 표시를 해 봤어.', '다른 건 ' + LAB[T.cause].name + ' 하나뿐이야. 그럼 알 수 있을까?'], toJudge); }
+    else { hint(3, '직접 설명'); hl = T.cause; draw(); say(['다른 게 하나뿐이면, 그것 때문이라고 말할 수 있어.', T.teach, T.scope], finish); }
+  }
+  function toJudge() { ph = 'judge'; draw(); ask(T.q); }
+  function toBase() { ph = 'base'; base = null; newCard = null; sel = { a: null, b: null }; pred = null; st = 'idle'; draw(); ask('어느 카드와 비교할까? 수첩에서 기준 카드를 한 장 골라 줘.'); }
+
+  function explain(b, n, d) {
+    var name = LAB[d[0]].name;
+    return b.r !== n.r ? name + '만 바꿨더니 결과가 달라졌어! 이때는 ' + name + ' 때문이야.'
+                       : name + '만 바꿨는데 결과가 그대로야. 이때는 ' + name + ' 때문이 아니야.';
+  }
+  function execute(isDemo) {
+    ph = 'show'; st = 'run'; draw(); quiet();
+    setTimeout(function () {
+      var b = board[base], n = mk(T.ore, sel.a, sel.b, isDemo ? 'pico-demo' : 'child');
+      var e = evalDesign(T, b, n);
+      st = n.r ? 'lit' : 'dark'; (n.r ? sfx.glow : sfx.dud)();
+      if (isDemo) {
+        R.demoShown = true; newCard = n; board.push(n); draw();
+        say([explain(b, n, e.changed), T.verdict, '이렇게 하나만 바꾸면 알 수 있구나!'], finish);
+        return;
+      }
+      var att = { baseline: label(b), baselineGlow: b.r, newExperiment: label(n), newGlow: n.r,
+                  conditionsChanged: e.changed.map(function (k) { return LAB[k].name; }), conditionsChangedCount: e.changed.length,
+                  prediction: pred ? '빛난다' : '안 빛난다', predictionMatched: pred === n.r,
+                  appropriateDesign: e.valid, valid: e.valid, hintLevelBefore: R.hintLevel, at: now() };
+      R.attempts.push(att);
+      ev('task.attempt', { task: T.id, baseline: att.baseline, newExperiment: att.newExperiment, valid: e.valid });
+      var predLine = pred === n.r ? '예측대로야!' : '어, 예측과 달라! 그래서 직접 해 봐야 하나 봐.';
+      if (e.valid) {
+        newCard = n; board.push(n); draw();
+        var praise = R.hintLevel === 0 && R.attempts.length === 1
+          ? (R.firstJudgment === '아직 몰라요' ? '아직 모른다고 하고, 딱 맞는 실험까지 골랐네. 멋져, 대장!' : '하나만 바꿔서 딱 알 수 있었어. 멋져, 대장!') : '';
+        say([predLine, explain(b, n, e.changed), T.verdict, praise], finish);
+        return;
+      }
+      draw(); fails++;
+      var why = e.changed.length === 2 ? '어? 기준 카드랑 조명도 온도도 달라. 결과가 달라도 어느 쪽 때문인지 나는 헷갈려…'
+              : e.changed.length === 0 ? '기준 카드랑 똑같은 실험이네. 새로 알게 된 게 없어…'
+              : T.wrong(b, n);
+      if (fails === 1) { hint(1, '반례 제시(실험 결과)'); say([why, '다시 해 볼까?'], toBase); }
+      else if (fails === 2) { hint(2, '유도 질문'); say([why, T.lead], toBase); }
+      else { hint(3, '직접 시범'); say([why, '이번엔 내가 한번 해 볼게.'], demo); }
+    }, ms(1000));
+  }
+  function demo() {
+    base = T.demo.base; sel = { a: T.demo.nw[0], b: T.demo.nw[1] };
+    var d = diffOf(board[base], sel)[0], keep = d === 'a' ? 'b' : 'a';
+    ph = 'show'; st = 'idle'; draw();
+    say(['기준은 이 카드야.', LAB[keep].topic + ' 그대로 두고, ' + LAB[d].name + '만 바꿨어.'], function () { execute(true); });
+  }
+
+  draw();
+  say(T.intro, toJudge);
+}
+
+/* ── 엔진에 넣기 (미션 마무리) ── */
+function engine(mkey, ore, promptText, okLines, done) {
+  var M = S.run.log[mkey], sel = { a: null, b: null }, st = 'idle', busy = false;
+  function draw() {
+    setStage('<div class="lab">' + bench(sel, ore, st, '엔진') + ctrl(sel, LAB, '엔진 켜기') + '</div>', {
+      set: function (el) { if (busy) return; sel[el.dataset.k] = el.dataset.v; st = 'idle'; draw(); },
+      run: function () {
+        if (busy || !sel.a || !sel.b) return; busy = true; st = 'run'; draw(); quiet();
+        setTimeout(function () {
+          var r = ORES[ore](sel.a, sel.b);
+          M.engineTries.push({ light: LAB.a.vals[sel.a], temp: LAB.b.vals[sel.b], glow: r, at: now() });
+          ev('engine.try', { mission: mkey, glow: r });
+          st = r ? 'lit' : 'dark'; busy = false; draw();
+          if (r) { sfx.glow(); say(okLines, done); }
+          else { sfx.dud(); ask('어, 안 빛나. 다시 정해 볼까?'); }
+        }, ms(1000));
+      }
+    });
+  }
+  draw(); ask(promptText);
+}
+function toolCard(name, desc, lines, done) {
+  sfx.tool();
+  setStage('<div class="center" style="padding-top:4vh"><p>새 생각 도구를 얻었어요!</p><div class="tool pop"><b>🧰 ' + name + '</b><span>' + desc + '</span></div></div>');
+  say(lines, done);
+}
+var TOOLS = {
+  one: ['하나만 바꾸기', '알고 싶은 것 하나만 바꾸고, 나머지는 그대로!'],
+  notyet: ['아직 몰라요', '증거가 모자라면 서두르지 않기. 무엇을 더 해 볼지 정하기!']
+};
+
+/* ── 미션 1: 주 에너지 광석 (광석 A) ── */
+function picoRuns(key, ore, list, lines, done) {
+  var cards = S.run.cards[key]; cards.length = 0;
+  var i = 0;
+  function one() {
+    if (i >= list.length) { say(lines, done); return; }
+    var sel = { a: list[i][0], b: list[i][1] };
+    function v(st) { setStage('<div class="lab">' + bench(sel, ore, st) + '<div class="cardsWrap panel" style="grid-column:auto"><h3>실험 카드</h3>' + (cards.length ? cardsHTML(cards, LAB, function () { return { act: 'none' }; }) : '<p class="note">PICO가 실험하는 중…</p>') + '</div></div>'); }
+    v('run');
+    setTimeout(function () { var c = mk(ore, sel.a, sel.b, 'pico'); cards.push(c); (c.r ? sfx.glow : sfx.dud)(); v(c.r ? 'lit' : 'dark'); i++; setTimeout(one, ms(1300)); }, ms(900));
+  }
+  one();
+}
+steps.m1a = function () {
+  where('미션 1 · 주 에너지 광석');
+  S.run.log.m1.started = true;
+  setStage('<div class="lab">' + bench({}, 'A', 'idle') + '<div class="panel"><h3>주 에너지 광석</h3><p>이 광석이 빛나면 엔진에 에너지가 생겨요.</p><p class="note">이 광석은 게임 속에만 있는 돌이에요. 진짜 돌은 이렇지 않아요.</p></div></div>');
+  say(['여기가 연구실이야! 우주선 엔진이 꺼졌어.', '이 광석이 빛나면 에너지가 나와.', '이 별에만 있는, 게임 속 광석이야.', '내가 먼저 해 볼게! 조명도 바꾸고 온도도 바꿔야지.'], function () {
+    picoRuns('m1', 'A', [['R', 'L'], ['B', 'H']], ['빛났다! 처음엔 빨간빛, 이번엔 파란빛이었지.', '파란빛 때문이야! 엔진에 파란빛을 켜자!'], function () { goStep('m1b'); });
+  });
+};
+steps.m1b = function () {
+  where('미션 1 · 주 에너지 광석');
+  var cards = S.run.cards.m1;
+  if (cards.length < 2) { cards.length = 0; cards.push(mk('A', 'R', 'L'), mk('A', 'B', 'H')); }
+  setStage('<div class="panel"><h3>실험 카드</h3>' + cardsHTML(cards, LAB, function () { return { act: 'none' }; }) + '</div><div class="choices">' +
+    '<button class="choice" data-act="ans" data-v="go">좋아, 켜 보자!</button><button class="choice" data-act="ans" data-v="wait">잠깐, 아직 몰라</button></div>', {
+    ans: function (el) {
+      var v = el.dataset.v;
+      if (!S.run.log.m1.picoClaimResponse) S.run.log.m1.picoClaimResponse = { answer: el.textContent, at: now() };
+      ev('m1.claim', { answer: el.textContent });
+      if (v === 'go') {
+        // 반례: 엔진실은 차갑다. 파란빛만 켜면 빛나지 않는다.
+        var sel = { a: 'B', b: 'L' };
+        setStage('<div class="lab">' + bench(sel, 'A', 'run', '엔진') + '<div></div></div>');
+        setTimeout(function () {
+          if (cards.length < 3) cards.push(mk('A', 'B', 'L', 'pico-engine'));
+          sfx.dud();
+          setStage('<div class="lab">' + bench(sel, 'A', 'dark', '엔진') + '<div class="panel"><h3>실험 카드</h3>' + cardsHTML(cards, LAB, function () { return { act: 'none' }; }) + '</div></div>');
+          say(['어라? 파란빛을 켰는데 안 빛나!', '엔진실은 추워서 온도가 낮아. 왜 안 될까?', '대장, 무엇 때문에 빛나는지 직접 실험해서 알아내 줘!'], function () { goStep('m1c'); });
+        }, ms(1100));
+      } else {
+        say(['어? 아직 모른다고?', '그럼 무엇 때문에 빛나는지, 대장이 직접 실험해서 알아내 줘!'], function () { goStep('m1c'); });
+      }
+    }
+  });
+  ask('엔진에 파란빛을 켤까?');
+};
+steps.m1c = function () {
+  where('미션 1 · 자유 실험');
+  freeLab({ key: 'm1', ore: 'A', mission: S.run.log.m1, feedback: true, nextLabel: '실험 끝! PICO 부르기 ▶',
+    prompt: '조명과 온도를 골라서 마음껏 실험해 봐. 다 되면 나를 불러 줘!',
+    onNext: function () { goStep('m1d'); } });
+};
+steps.m1d = function () {
+  where('미션 1 · 주 에너지 광석');
+  setStage('<div class="panel"><h3>내 실험 카드</h3>' + cardsHTML(S.run.cards.m1, LAB, function () { return { act: 'none' }; }) + '</div><div class="choices">' +
+    '<button class="choice" data-act="ans">조명 때문인 것 같아</button><button class="choice" data-act="ans">온도 때문인 것 같아</button><button class="choice" data-act="ans">아직 모르겠어</button></div>', {
+    ans: function (el) {
+      if (!S.run.log.m1.beliefAnswer) S.run.log.m1.beliefAnswer = { answer: el.textContent, at: now() };
+      ev('m1.belief', { answer: el.textContent });
+      say(['알겠어! 이제 증거로 하나씩 확인해 보자.', '내 수첩을 가져올게.'], function () { goStep('m1t1'); });
+    }
+  });
+  ask('광석은 무엇 때문에 빛나는 것 같아?');
+};
+steps.m1t1 = function () { where('미션 1 · 확인 ①'); runTask('m1', 0, function () { goStep('m1t2'); }); };
+steps.m1t2 = function () { where('미션 1 · 확인 ②'); runTask('m1', 1, function () { goStep('m1t3'); }); };
+steps.m1t3 = function () { where('미션 1 · 확인 ③'); runTask('m1', 2, function () { goStep('m1e'); }); };
+steps.m1e = function () {
+  where('미션 1 · 엔진실');
+  engine('m1', 'A', '이제 엔진에 광석을 넣자. 조명과 온도를 어떻게 할까?', ['빛난다! 주 에너지가 돌아왔어!', '대장 덕분이야!'], function () { goStep('m1f'); });
+};
+steps.m1f = function () {
+  where('미션 1 완료');
+  S.run.log.m1.done = true; save();
+  toolCard(TOOLS.one[0], TOOLS.one[1], ['우리가 쓴 방법에 이름을 붙이자. “하나만 바꾸기”!', '그런데 예비 에너지도 필요해. 광석이 하나 더 있어!'], function () { goStep('m2a'); });
+};
+
+/* ── 미션 2: 예비 에너지 광석 (광석 B) — 힌트 없이 시작한다 ── */
+steps.m2a = function () {
+  where('미션 2 · 예비 에너지 광석');
+  S.run.log.m2.started = true;
+  setStage('<div class="lab">' + bench({}, 'B', 'idle') + '<div class="panel"><h3>예비 에너지 광석</h3><p>색이 다른 새 광석이에요.</p><p class="note">이것도 게임 속에만 있는 돌이에요.</p></div></div>');
+  say(['이건 예비 에너지 광석이야. 아까 광석과 다를 수도 있어.', '내가 또 두 번 해 볼게!'], function () {
+    picoRuns('m2', 'B', [['R', 'H'], ['B', 'L']], ['빛났다! 이번엔 온도가 낮았지.', '온도가 낮아서 빛난 거야! 맞지?'], function () { goStep('m2t1'); });
+  });
+};
+steps.m2t1 = function () { where('미션 2 · 확인 ①'); runTask('m2', 0, function () { goStep('m2c'); }); };
+steps.m2c = function () {
+  where('미션 2 · 자유 실험');
+  var cards = S.run.cards.m2;
+  if (cards.length < 2) { cards.length = 0; cards.push(mk('B', 'R', 'H'), mk('B', 'B', 'L')); }
+  freeLab({ key: 'm2', ore: 'B', mission: S.run.log.m2, feedback: false, nextLabel: '실험 끝! PICO 부르기 ▶',
+    prompt: '더 해 보고 싶은 실험이 있으면 마음껏 해 봐. 다 되면 나를 불러 줘!',
+    onNext: function () { goStep('m2t2'); } });
+};
+steps.m2t2 = function () { where('미션 2 · 확인 ②'); runTask('m2', 1, function () { goStep('m2t3'); }); };
+steps.m2t3 = function () { where('미션 2 · 확인 ③'); runTask('m2', 2, function () { goStep('m2e'); }); };
+steps.m2e = function () {
+  where('미션 2 · 예비 엔진실');
+  engine('m2', 'B', '예비 엔진에 광석을 넣자. 조명과 온도를 어떻게 할까?', ['빛난다! 예비 에너지도 가득 찼어!'], function () { goStep('m2f'); });
+};
+steps.m2f = function () {
+  where('미션 2 완료');
+  S.run.log.m2.done = true; save();
+  toolCard(TOOLS.notyet[0], TOOLS.notyet[1], ['증거가 모자랄 땐 “아직 몰라요” 하고, 실험을 더 했지.', '이것도 연구 노트에 넣자. 자, 이제 출발이야!'], function () { goStep('end1'); });
+};
+
+/* ── 엔딩 ── */
+steps.end1 = function () {
+  where('우주선 이륙');
+  S.run.log.ending.reached = true; S.run.log.ending.reachedAt = S.run.log.ending.reachedAt || now(); save();
+  sfx.lift();
+  setStage('<div class="scene"><span class="liftoff">🚀</span><small>3, 2, 1… 출발!</small></div>');
+  say(['우주선이 날아오른다!', '대장이 증거를 찾아 준 덕분이야. 고마워!', '연구 노트를 같이 볼까?'], function () { goStep('end2'); });
+};
+var REAL = [
+  ['ice', '🧊 얼음은 어디서 빨리 녹을까?', '같은 크기 얼음 두 개를 같은 접시에 놓아요. 놓는 곳 하나만 다르게! (창가 / 그늘)'],
+  ['plane', '✈️ 종이비행기 날개', '같은 종이로 똑같이 두 개를 접어요. 한 개만 날개 끝을 살짝 접어 올려요. 어느 쪽이 멀리 갈까요?'],
+  ['ball', '⚽ 공은 어디서 잘 튈까?', '같은 공을 같은 높이에서 떨어뜨려요. 바닥 하나만 다르게! (마루 / 이불 위)']
+];
+steps.end2 = function () {
+  where('연구 노트');
+  var rw = S.run.log.ending.realWorld;
+  function draw() {
+    setStage('<h3 class="center">📒 나의 연구 노트</h3>' +
+      '<div class="tool"><b>🧰 ' + TOOLS.one[0] + '</b><span>' + TOOLS.one[1] + '</span></div>' +
+      '<div class="tool"><b>🧰 ' + TOOLS.notyet[0] + '</b><span>' + TOOLS.notyet[1] + '</span></div>' +
+      '<h3 class="center" style="margin-top:22px">🏠 집에서 해 볼 수 있는 실험 (하고 싶은 것만!)</h3><div class="real">' +
+      REAL.map(function (r) { return '<div class="panel"><b>' + r[1] + '</b><p>' + r[2] + '</p><button class="done' + (rw[r[0]] ? ' yes' : '') + '" data-act="did" data-k="' + r[0] + '">' + (rw[r[0]] ? '✔ 해 봤어요!' : '해 봤어요') + '</button></div>'; }).join('') +
+      '</div><div class="choices"><button class="big alt" data-act="lab">연구실에서 더 실험하기</button></div>', {
+      did: function (el) { var k = el.dataset.k; if (rw[k]) delete rw[k]; else rw[k] = now(); ev('realworld', { item: k, done: !!rw[k] }); draw(); },
+      lab: function () { goStep('free'); }
+    });
+  }
+  draw(); quiet();
+};
+steps.free = function () {
+  where('자유 연구실');
+  var ore = 'A';
+  function open() {
+    freeLab({ key: 'free' + ore, ore: ore, mission: null, feedback: false, nextLabel: '📒 연구 노트 보기',
+      extraTop: '<div class="choices" style="margin-top:0"><button class="choice" data-act="ore" data-v="A"' + (ore === 'A' ? ' disabled' : '') + '>주 에너지 광석</button><button class="choice" data-act="ore" data-v="B"' + (ore === 'B' ? ' disabled' : '') + '>예비 에너지 광석</button></div>',
+      handlers: { ore: function (el) { ore = el.dataset.v; open(); } },
+      onNext: function () { goStep('end2'); } });
+  }
+  open();
+};
+
+/* ───────── 관찰된 수행 상태 (가설 검증 과제에서만 판단한다) ───────── */
+function status(M, mkey) {
+  var defs = TASKS[mkey], recs = defs.map(function (t) { return M.tasks[t.id]; });
+  var anyHint = recs.some(function (r) { return r && r.hintLevel > 0; });
+  function clean(r) { return r && r.hintLevel === 0; }
+  var indepDesigns = 0, needThenDesign = false, enoughRight = false, appropriate = 0;
+  defs.forEach(function (t, i) {
+    var r = recs[i]; if (!r) return;
+    if (t.type === 'D') {
+      appropriate += r.attempts.filter(function (a) { return a.valid; }).length;
+      if (clean(r) && r.attempts[0] && r.attempts[0].valid) { indepDesigns++; if (r.firstJudgment === '아직 몰라요') needThenDesign = true; }
+    } else if (clean(r) && r.done && r.firstJudgment === '이 카드로 알 수 있어' && r.firstCauseAnswer === LAB[t.cause].name + ' 때문') enoughRight = true;
+  });
+  return {
+    oneChange: indepDesigns >= 2 ? '혼자서 수행' : anyHint ? '도움 받아 수행' : '아직 확인되지 않음',
+    notYet: (needThenDesign && enoughRight) ? '혼자서 수행' : anyHint ? '도움 받아 수행' : '아직 확인되지 않음',
+    appropriateDesigns: appropriate, independentDesigns: indepDesigns
+  };
+}
+
+/* ───────── 보호자 화면 ───────── */
+var ov = $('#overlay');
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+function when(t) { if (!t) return '-'; try { return new Date(t).toLocaleString('ko-KR'); } catch (e) { return t; } }
+G.parent = function () {
+  hush();
+  var x = 11 + Math.floor(Math.random() * 30), y = 11 + Math.floor(Math.random() * 30);
+  ov.hidden = false;
+  ov.innerHTML = '<div class="wrap"><h1>보호자 확인</h1><p>어른만 볼 수 있는 화면입니다. 답을 적어 주세요.</p>' +
+    '<p style="font-size:22px"><b>' + x + ' + ' + y + ' = </b> <input id="gateIn" inputmode="numeric" autocomplete="off"></p>' +
+    '<button class="pbtn" data-act="gateOk">확인</button><button class="pbtn gray" data-act="pclose">돌아가기</button><p id="gateMsg" class="small"></p></div>';
+  G.gateOk = function () {
+    if (parseInt($('#gateIn').value, 10) === x + y) showReport(); else $('#gateMsg').textContent = '답이 맞지 않습니다.';
+  };
+};
+G.pclose = function () { ov.hidden = true; ov.innerHTML = ''; };
+function stTag(s) { return '<span class="st ' + (s === '혼자서 수행' ? 's2' : s === '도움 받아 수행' ? 's1' : '') + '">' + s + '</span>'; }
+function missionReport(run, mkey, title) {
+  var M = run.log[mkey], st = status(M, mkey);
+  var h = '<h2>' + title + '</h2>';
+  if (!M.started) return h + '<p>아직 시작하지 않았습니다.</p>';
+  h += '<table><tr><th>진행</th><td>' + (M.done ? '완료' : '진행 중') + '</td></tr>' +
+    '<tr><th>하나만 바꾸기</th><td>' + stTag(st.oneChange) + ' <span class="small">힌트 없이 첫 시도에 적절한 실험을 설계한 과제 ' + st.independentDesigns + '개 (2개 이상이면 “혼자서 수행”)</span></td></tr>' +
+    '<tr><th>아직 몰라요</th><td>' + stTag(st.notYet) + ' <span class="small">증거가 모자란 과제에서 “아직 몰라요” 뒤 적절한 실험을 설계하고, 증거가 충분한 과제에서 “알 수 있어”와 원인을 맞게 고른 경우 (모두 힌트 없이)</span></td></tr>' +
+    '<tr><th>적절한 실험 설계 횟수</th><td>' + st.appropriateDesigns + '회 (검증 과제 안에서)</td></tr>' +
+    '<tr><th>자유 실험 횟수</th><td>' + M.freeExperiments.length + '회</td></tr>' +
+    (M.picoClaimResponse ? '<tr><th>PICO의 첫 주장에 대한 답</th><td>' + esc(M.picoClaimResponse.answer) + '</td></tr>' : '') +
+    (M.beliefAnswer ? '<tr><th>자유 실험 뒤 생각</th><td>' + esc(M.beliefAnswer.answer) + '</td></tr>' : '') +
+    '<tr><th>엔진 시도</th><td>' + (M.engineTries.map(function (e) { return esc(e.light + '·' + e.temp) + (e.glow ? ' → 빛남' : ' → 안 빛남'); }).join(', ') || '-') + '</td></tr></table>';
+  h += '<h3>검증 과제</h3><table><tr><th>과제</th><th>증거 판단 (첫 답)</th><th>시도 내용</th><th>받은 힌트</th></tr>';
+  TASKS[mkey].forEach(function (t, i) {
+    var r = M.tasks[t.id];
+    if (!r) { h += '<tr><td>' + (i + 1) + '. ' + esc(t.label) + '</td><td colspan="3">아직 하지 않음</td></tr>'; return; }
+    var att = t.type === 'S' ? ('원인 첫 답: ' + esc(r.firstCauseAnswer || '-')) :
+      (r.attempts.map(function (a, k) {
+        return (k + 1) + '번째 — 기준: ' + esc(a.baseline) + ' / 새 실험: ' + esc(a.newExperiment) + ' / 바꾼 조건: ' + (a.conditionsChanged.join(', ') || '없음') +
+          ' / 예측: ' + a.prediction + (a.predictionMatched ? ' (결과와 같음)' : ' (결과와 다름)') + ' / ' + (a.valid ? '적절한 설계' : '적절하지 않은 설계');
+      }).join('<br>') || '시도 없음') + (r.demoShown ? '<br>PICO가 시범을 보임' : '');
+    var hints = r.hints.length ? r.hints.map(function (x) { return x.level + '단계: ' + esc(x.kind); }).join('<br>') : '없음';
+    h += '<tr><td>' + (i + 1) + '. ' + esc(t.label) + '<br><span class="small">' + esc(r.kind) + (r.done ? '' : ' · 진행 중') + '</span></td><td>' + esc(r.firstJudgment || '-') + '</td><td>' + att + '</td><td>' + hints + '</td></tr>';
+  });
+  h += '</table>';
+  if (M.freeExperiments.length) h += '<h3>자유 실험 기록</h3><p class="small">' + M.freeExperiments.map(function (e, i) {
+    return (i + 1) + ') ' + esc(e.light + '·' + e.temp) + (e.glow ? ' 빛남' : ' 안 빛남') + (e.changedFromPrevious != null ? ' [직전과 다른 조건 ' + e.changedFromPrevious + '개]' : ''); }).join(' · ') + '</p>';
+  if (M.comparisons.length) h += '<h3>카드 비교 기록</h3><table><tr><th>고른 두 카드</th><th>서로 다른 조건 수</th><th>아이의 답</th></tr>' + M.comparisons.map(function (c) {
+    return '<tr><td>' + esc(c.cardA) + (c.glowA ? ' (빛남)' : ' (안 빛남)') + ' ↔ ' + esc(c.cardB) + (c.glowB ? ' (빛남)' : ' (안 빛남)') + '</td><td>' + c.conditionsDifferent + '</td><td>' + esc(c.answer) + '</td></tr>'; }).join('') + '</table>';
+  return h;
+}
+function showReport() {
+  var run = S.run, P = run.log.prologue, E = run.log.ending;
+  var h = '<div class="wrap"><h1>DISCOVERY LAB — 플레이 관찰 기록</h1>' +
+    '<p class="small">이 화면은 아이가 실제로 한 행동만 적습니다. 점수나 등급이 아니며, 한 번의 플레이로 능력을 단정할 수 없습니다. 프롤로그와 미션 2는 난이도가 같다고 보장할 수 없으니 단순 비교는 조심해 주세요.</p>' +
+    '<button class="pbtn" data-act="pdown">기록 내려받기 (JSON)</button><button class="pbtn warn" data-act="pwipe">기록 지우기</button><button class="pbtn gray" data-act="pclose">닫기</button>' +
+    '<table><tr><th>시작</th><td>' + when(run.startedAt) + '</td></tr><tr><th>마지막 활동</th><td>' + when(run.lastAt) + '</td></tr>' +
+    '<tr><th>엔딩 도달</th><td>' + (E.reached ? '예 (' + when(E.reachedAt) + ')' : '아니요') + '</td></tr>' +
+    '<tr><th>이전 플레이</th><td>' + S.history.length + '회 (내려받기 파일에 포함)</td></tr></table>' +
+    '<h2>프롤로그 (도움·정답 없이 받은 첫 답)</h2><table>' +
+    '<tr><th>“문은 왜 열렸을까?”</th><td>' + esc(P.firstCauseAnswer ? P.firstCauseAnswer.text : '-') + '</td></tr>' +
+    '<tr><th>다음에 해 보겠다고 정한 것</th><td>' + (P.nextExperiment ? '손잡이 ' + esc(P.nextExperiment.handle) + ' · 스위치 ' + esc(P.nextExperiment.switch) +
+      ' <span class="small">(첫 번째 시도와 다른 조건 ' + P.nextExperiment.changedFromFirstTry + '개, 두 번째 시도와 다른 조건 ' + P.nextExperiment.changedFromSecondTry + '개)</span>' : '-') + '</td></tr></table>' +
+    missionReport(run, 'm1', '미션 1 · 주 에너지 광석 (원인: 온도)') +
+    missionReport(run, 'm2', '미션 2 · 예비 에너지 광석 (원인: 조명) — 힌트 없이 시작') +
+    '<h2>현실 세계 실험</h2><p>' + (REAL.filter(function (r) { return E.realWorld[r[0]]; }).map(function (r) { return esc(r[1]) + ' — 해 봤어요 (' + when(E.realWorld[r[0]]) + ')'; }).join('<br>') || '“해 봤어요”를 누른 항목이 없습니다.') + '</p>' +
+    '<p class="small">기록은 이 기기의 이 브라우저에만 저장됩니다. 다른 기기로 옮기려면 내려받기를 이용해 주세요.</p></div>';
+  ov.innerHTML = h;
+}
+G.pdown = function () {
+  try {
+    var data = { exportedAt: now(), note: '관찰 기록입니다. 점수나 등급이 아닙니다.', current: S.run, previousRuns: S.history,
+                 observedStatus: { m1: status(S.run.log.m1, 'm1'), m2: status(S.run.log.m2, 'm2') } };
+    // file:// 로 열었을 때도 파일 이름이 지켜지도록 data: 주소를 쓴다
+    var a = document.createElement('a'), d = new Date();
+    a.href = 'data:application/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(data, null, 2));
+    a.download = 'discovery-lab-record-' + d.getFullYear() + ('0' + (d.getMonth() + 1)).slice(-2) + ('0' + d.getDate()).slice(-2) + '.json';
+    document.body.appendChild(a); a.click(); a.remove();
+  } catch (e) { alert('내려받기에 실패했습니다.'); }
+};
+G.pwipe = function () {
+  if (!confirm('이 기기에 저장된 플레이 기록을 모두 지울까요? 되돌릴 수 없습니다.')) return;
+  try { localStorage.removeItem(KEY); } catch (e) {}
+  S = { v: 1, run: newRun(), history: [], voice: S.voice };
+  G.pclose(); steps.title();
+};
+
+/* ───────── 시작 ───────── */
+window.DL = { ORES: ORES, TASKS: TASKS, evalDesign: evalDesign, status: status, state: function () { return S; } };
+$('#snd').classList.toggle('off', !S.voice); $('#snd').textContent = S.voice ? '🔊' : '🔇';
+steps.title();
+})();

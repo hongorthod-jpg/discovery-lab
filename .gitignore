@@ -1,5 +1,5 @@
 # 아이의 플레이 기록은 저장소에 올리지 않는다
-discovery-lab-기록*.json
+discovery-lab-record*.json
 *기록*.json
 node_modules/
 .DS_Store
