@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 140" role="img" aria-labelledby="title">
+  <title id="title">퐁당</title>
+  <defs>
+    <linearGradient id="skin" x1=".2" y1="0" x2=".75" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#b7fff0"/><stop offset=".5" stop-color="#65ddda"/><stop offset="1" stop-color="#5885c5"/></linearGradient>
+    <linearGradient id="accent" x1=".25" y1="0" x2=".8" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#b7fff4"/><stop offset="1" stop-color="#7795cf"/></linearGradient>
+    <linearGradient id="belly" x1=".4" y1="0" x2=".55" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#fff8da"/><stop offset="1" stop-color="#b5e5de"/></linearGradient>
+  </defs>
+  <ellipse cx="90" cy="126" rx="54" ry="6" fill="#2c264a" opacity=".16"/>
+  <g fill="url(#skin)" stroke="#284e67" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <!-- A floating tadpole drops its curled tail around its feet. -->
+    <path d="M111 89c16-18 35-9 42-24 3-6 2-12 5-12 8 1 11 17 7 28-5 18-23 28-46 25z" fill="url(#accent)"/>
+    <path d="M139 89c8-3 14-8 19-15" stroke="#e7ffed" opacity=".8" stroke-width="2" fill="none"/>
+    <path d="M62 103c-8 4-17 13-13 18 3 5 18 2 24-5m31-8c2 8 7 14 14 13 7-1 11-5 6-9l-8-7" fill="#69babb"/>
+    <path d="M57 64c-5-9-16-14-25-15 3 9 1 15 8 21-7-1-11-1-14 0 4 12 17 17 31 14m64-21c5-11 14-17 23-19 1 9-2 17-8 23l10-3c-2 10-12 17-23 20" fill="url(#accent)"/>
+    <path d="M52 70c2-15 11-25 25-33 14-8 20-17 19-26 11 7 11 21 5 29 19 4 31 19 34 35 3 23-14 42-39 45-29 4-53-9-56-30-2-9 2-16 12-20z"/>
+    <path d="M57 91c6-10 13-12 25-11 10 1 16-1 23-2 15-4 22 3 19 14-3 15-21 24-39 23-17-1-31-11-28-24z" fill="url(#belly)" stroke="none"/>
+    <path d="M63 57c4-6 10-10 17-14" fill="none" stroke="#e4fff1" stroke-width="4"/>
+    <circle cx="51" cy="82" r="2" fill="#ecfff4" stroke="none"/>
+    <ellipse cx="60" cy="82" rx="6" ry="3" fill="#f3b5a7" stroke="none"/><ellipse cx="117" cy="78" rx="6" ry="3" fill="#f3b5a7" stroke="none"/>
+    <ellipse cx="67" cy="74" rx="4.5" ry="6.2" fill="#284e67" stroke="none"/><circle cx="65.9" cy="71.8" r="1.45" fill="#fff9e9" stroke="none"/> <ellipse cx="109" cy="70" rx="4.5" ry="6.2" fill="#284e67" stroke="none"/><circle cx="107.9" cy="67.8" r="1.45" fill="#fff9e9" stroke="none"/>
+    <path d="M82 79q5 5 10-1" fill="none" stroke-width="2.5"/>
+    <path d="M59 94c3 4 7 5 11 5m39-6q7-1 9-6" fill="none" stroke="#599da5" stroke-width="2.5"/>
+  </g>
+</svg>

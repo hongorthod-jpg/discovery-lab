@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 140" role="img" aria-labelledby="title">
+  <title id="title">반짝</title>
+  <defs>
+    <linearGradient id="skin" x1=".2" y1="0" x2=".75" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#fff4ac"/><stop offset=".5" stop-color="#ffce73"/><stop offset="1" stop-color="#df9583"/></linearGradient>
+    <linearGradient id="accent" x1=".25" y1="0" x2=".8" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#f9d2df"/><stop offset="1" stop-color="#ac93ce"/></linearGradient>
+    <linearGradient id="belly" x1=".4" y1="0" x2=".55" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#fff8da"/><stop offset="1" stop-color="#f2d2a0"/></linearGradient>
+  </defs>
+  <ellipse cx="90" cy="126" rx="54" ry="6" fill="#2c264a" opacity=".16"/>
+  <g fill="url(#skin)" stroke="#684d65" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <!-- A lantern seed has floating ribbon ears and a faceted light on each antenna. -->
+    <path d="M70 49c0-13-9-22-17-30m48 23c4-10 11-13 19-17" fill="none" stroke-width="4"/>
+    <path d="m51 9 5 6 7 3-6 6-3 6-5-7-6-3 6-5z" fill="#ffdf89"/>
+    <path d="m123 15 3 5 6 2-5 4-2 5-4-4-5-3 5-4z" fill="#e5a9df"/>
+    <path d="M57 82C39 70 26 73 24 82l11 2-7 5c11 10 23 10 34 4m57-17c16-13 30-14 34-8l-7 8 8-1c-4 12-17 17-30 15" fill="url(#accent)"/>
+    <path d="M72 108c-9 4-12 14-8 16 4 3 12-2 16-10m20-5c2 9 7 15 13 12 5-3 2-11-3-15" fill="#c8a5bd"/>
+    <path d="M47 76c0-22 13-38 33-43l3-10 8 8c28-2 48 14 50 37 2 17-5 34-20 42-17 10-39 11-54 3-12-6-19-20-20-37z"/>
+    <path d="M56 81c8 8 16 8 23 4 6 6 12 7 18 1 8 4 15 2 20-3 5 3 10 3 15 0-5 16-18 28-40 31-17 2-31-9-36-22z" fill="url(#belly)" stroke="none"/>
+    <path d="M62 56c3-7 9-12 16-14" fill="none" stroke="#fff8db" stroke-width="4"/>
+    <path d="m115 45 3 5 6 2-6 3-2 6-3-5-5-3 5-3z" fill="#fff6b7" stroke="#caa078" stroke-width="1.6"/>
+    <g fill="#ed94a2" stroke="none"><ellipse cx="66" cy="80" rx="6" ry="3"/><ellipse cx="119" cy="74" rx="6" ry="3"/></g>
+    <ellipse cx="74" cy="72" rx="4.5" ry="6.2" fill="#684d65" stroke="none"/><circle cx="72.9" cy="69.8" r="1.45" fill="#fff9e9" stroke="none"/> <ellipse cx="111" cy="68" rx="4.5" ry="6.2" fill="#684d65" stroke="none"/><circle cx="109.9" cy="65.8" r="1.45" fill="#fff9e9" stroke="none"/>
+    <path d="M85 78q5 5 10-1" fill="none" stroke-width="2.5"/>
+    <path d="M77 100l4 4 4-4m9-1 3 3 4-4" stroke="#d6a888" stroke-width="2" fill="none"/>
+  </g>
+</svg>

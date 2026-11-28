@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 140" role="img" aria-labelledby="title">
+  <title id="title">단단</title>
+  <defs>
+    <linearGradient id="skin" x1=".2" y1="0" x2=".75" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#e4d3df"/><stop offset=".5" stop-color="#b8a4c1"/><stop offset="1" stop-color="#9587a9"/></linearGradient>
+    <linearGradient id="accent" x1=".25" y1="0" x2=".8" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#e2dcc9"/><stop offset="1" stop-color="#a9aba6"/></linearGradient>
+    <linearGradient id="belly" x1=".4" y1="0" x2=".55" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#fff8da"/><stop offset="1" stop-color="#d3c5c3"/></linearGradient>
+  </defs>
+  <ellipse cx="90" cy="126" rx="54" ry="6" fill="#2c264a" opacity=".16"/>
+  <g fill="url(#skin)" stroke="#4e4862" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <!-- A rounded meteor chip carries a soft crust of lichen. -->
+    <path d="M53 94c-12-1-22 9-22 17 1 6 11 9 21 3l7-9m67-18c9 0 19 9 18 16 0 5-11 9-19 5" fill="url(#accent)"/>
+    <path d="M62 106l-5 13q-1 6 9 7l13-1 2-13m17-4 2 14q7 4 17-2l-3-14" fill="#a79aa9"/>
+    <path d="M42 65q0-8 7-13l19-16q6-5 13-4l26 1q9 1 14 8l16 21q5 7 2 17l-9 24q-3 9-14 12l-27 7q-8 2-15-1l-23-10q-10-5-10-16z"/>
+    <path d="M49 56l22-17 19-1-9 15-21 12z" fill="#e7d9e5" stroke="none"/>
+    <path d="M111 40l15 20-6 10-13-10z" fill="#a093ae" stroke="none"/>
+    <path d="M124 92l7-15-5 24-13 10 1-8z" fill="#817b9f" stroke="none"/>
+    <path d="M55 91c1-8 10-11 18-9 8 2 19 3 27-1 8-3 16-3 18 3 5 14-6 24-20 29-17 5-38-1-43-13z" fill="url(#belly)" stroke="none"/>
+    <path d="M62 42q4-7 10-10-2-9 3-13 7 3 8 11 4-13 12-14 2 8-5 15 9-4 15 0-3 6-10 7" fill="#92c7a0" stroke="#597d76" stroke-width="2.5"/>
+    <g fill="#ce9ca7" stroke="none"><ellipse cx="56" cy="85" rx="6" ry="3"/><ellipse cx="111" cy="88" rx="6" ry="3"/></g>
+    <ellipse cx="65" cy="78" rx="4.5" ry="6.2" fill="#4e4862" stroke="none"/><circle cx="63.9" cy="75.8" r="1.45" fill="#fff9e9" stroke="none"/> <ellipse cx="106" cy="80" rx="4.5" ry="6.2" fill="#4e4862" stroke="none"/><circle cx="104.9" cy="77.8" r="1.45" fill="#fff9e9" stroke="none"/>
+    <path d="M79 86q4 5 10 1" fill="none" stroke-width="2.5"/>
+    <g fill="#ede4dc" stroke="none"><circle cx="50" cy="70" r="2.7"/><circle cx="55" cy="64" r="1.5"/><circle cx="119" cy="79" r="2"/></g>
+    <path d="m62 100 5 3 5-1m34 2 6-3" fill="none" stroke="#baabab" stroke-width="2.4"/>
+  </g>
+</svg>

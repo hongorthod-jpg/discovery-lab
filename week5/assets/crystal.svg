@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 140" role="img" aria-labelledby="title">
+  <title id="title">크리스탈론</title>
+  <defs>
+    <linearGradient id="skin" x1=".2" y1="0" x2=".75" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#bacce9"/><stop offset=".5" stop-color="#9795c8"/><stop offset="1" stop-color="#757caf"/></linearGradient>
+    <linearGradient id="accent" x1=".25" y1="0" x2=".8" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#c1f9df"/><stop offset="1" stop-color="#85b1d1"/></linearGradient>
+    <linearGradient id="belly" x1=".4" y1="0" x2=".55" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#fff8da"/><stop offset="1" stop-color="#d4c8d3"/></linearGradient>
+  </defs>
+  <ellipse cx="90" cy="126" rx="54" ry="6" fill="#2c264a" opacity=".16"/>
+  <g fill="url(#skin)" stroke="#463f65" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <!-- A small astral armadillo carries three differently cut crystal plates. -->
+    <path d="M117 95c18 0 22-15 26-25l11-6 7 14-2 16c-8 13-23 18-40 15z" fill="url(#accent)"/>
+    <path d="m145 76 6 8 7 1m-7-1-5 10" stroke="#dbf9e5" stroke-width="1.8" fill="none"/>
+    <path d="M54 99l-7 19q4 9 19 5l14-14m27-10 5 20q6 6 17-1l-5-17" fill="#9292b2"/>
+    <path d="M45 84c3-22 18-37 37-42 20-6 40-2 52 11 14 14 18 32 9 47-8 13-24 19-44 19-25 0-51-9-54-22z"/>
+    <path d="m67 52 1-20 11-13 14 15 4 16-14 11z" fill="url(#accent)"/>
+    <path d="m85 50 9-30 19-12 4 26-9 23-14 5z" fill="url(#accent)"/>
+    <path d="m107 56 12-18 19-6 1 22-12 15-17 1z" fill="url(#accent)"/>
+    <g stroke="#e2f9ed" stroke-width="1.9" fill="none"><path d="m79 23 4 16-2 13m31-38-9 22-2 16m34-17-9 13-8 10"/></g>
+    <g stroke="#6586a6" stroke-width="1.7" fill="none"><path d="m72 35 10 5 9-5m6-12 6 13 11-4m7 10 6 7 11-3"/></g>
+    <path d="M39 67l5-15 11 5c9-8 23-10 34-4 13 6 21 18 20 30-1 13-13 23-29 27-18 3-37-3-48-13-6-6-7-13-2-19z"/>
+    <path d="M32 87c12-4 18 1 28 0s17-7 26-7c9 0 13 6 9 13-6 10-22 14-35 13-14-1-24-9-28-19z" fill="url(#belly)" stroke="none"/>
+    <path d="M48 100c-8 2-13 12-12 19q7 7 24 3l7-13m44-8c-9 3-12 11-10 21q8 6 25-1l-2-12"/>
+    <path d="m39 113 8-5 9 3-7 6zm65 2 8-7 9 3-7 7z" fill="url(#accent)" stroke-width="2"/>
+    <path d="m116 79 7-5 8 3-6 8zm13 10 5-4 6 2-4 6z" fill="#bab5d8" stroke="#817da5" stroke-width="1.5"/>
+    <ellipse cx="44" cy="77" rx="3.7" ry="5.3" fill="#463f65" stroke="none"/><circle cx="42.9" cy="74.8" r="1.45" fill="#fff9e9" stroke="none"/> <ellipse cx="77" cy="72" rx="4.5" ry="6.1" fill="#463f65" stroke="none"/><circle cx="75.9" cy="69.8" r="1.45" fill="#fff9e9" stroke="none"/>
+    <path d="M54 82q5 4 10-2" fill="none" stroke-width="2.3"/>
+    <g fill="#d7a8be" stroke="none"><ellipse cx="36" cy="83" rx="4.5" ry="2.7"/><ellipse cx="86" cy="79" rx="5.2" ry="2.8"/></g>
+    <path d="M52 63q6-6 13-6" fill="none" stroke="#e0d8e7" stroke-width="3"/>
+  </g>
+</svg>

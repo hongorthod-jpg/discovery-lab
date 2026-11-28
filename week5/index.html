@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#171930">
+  <title>몬스터 원정대 · 디스커버리 랩 5주차</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="mast">
+    <div class="mast-inner">
+      <div class="brand"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M23 3 43 13v23L23 46 4 35V13Z" fill="#ab9cfb"/><path d="m12 31 9-15 5 8 4-6 8 13Z" fill="#23213f"/><circle cx="31" cy="12" r="3" fill="#fff0c2"/></svg><b>디스커버리 랩</b></div>
+      <nav aria-label="주차 선택"><a href="../index.html">1주차</a><a href="../week2/index.html">2주차</a><a href="../week3/index.html">3주차</a><a href="../week4/index.html">4주차</a><a href="index.html" aria-current="page">5주차</a></nav>
+      <div class="tools"><button type="button" data-act="replay">↺ 처음부터</button><button type="button" class="symbol" data-act="sound" aria-label="효과음 끄기"></button><button type="button" class="symbol" data-act="parent" aria-label="보호자 화면">⚙</button></div>
+    </div>
+  </header>
+  <main id="stage"></main>
+  <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
+  <script src="../replay.js"></script>
+  <script src="missions.js"></script>
+  <script src="engine.js"></script>
+  <script src="session.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>

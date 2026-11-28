@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 140" role="img" aria-labelledby="title">
+  <title id="title">아쿠아곤</title>
+  <defs>
+    <linearGradient id="skin" x1=".2" y1="0" x2=".75" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#9de5df"/><stop offset=".5" stop-color="#56b9c1"/><stop offset="1" stop-color="#4188a4"/></linearGradient>
+    <linearGradient id="accent" x1=".25" y1="0" x2=".8" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#9fe9e5"/><stop offset="1" stop-color="#4e8ab0"/></linearGradient>
+    <linearGradient id="belly" x1=".4" y1="0" x2=".55" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#fff8da"/><stop offset="1" stop-color="#dfcca3"/></linearGradient>
+  </defs>
+  <ellipse cx="90" cy="126" rx="54" ry="6" fill="#2c264a" opacity=".16"/>
+  <g fill="url(#skin)" stroke="#28495f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Low tide guardian with a paddle tail, fan crest and heavy plated forefeet. -->
+    <path d="M110 75c17-20 17-39 10-47 15-1 22 6 23 17 7-5 13-3 17 2-13 7-8 22-22 35 12-1 19-10 24-19 10 14-1 38-21 43l-28 2z" fill="url(#accent)"/>
+    <path d="M141 60q-3 14-15 22m27-4q-6 10-16 12" fill="none" stroke="#caefe0" stroke-width="2.5"/>
+    <path d="M65 99c-7 8-12 18-9 24q10 6 22-1l3-15m28-8 5 21q9 6 20-1l-3-17" fill="#6d9caa"/>
+    <path d="M45 84c1-13 12-31 25-37 16-9 38-7 52 1 18 11 23 34 17 51-7 16-26 23-49 20-26-2-51-13-45-35z"/>
+    <path d="M72 47l-1-12 11 6 3-16 10 11 7-15 8 19 9-7 4 17" fill="url(#accent)"/>
+    <path d="M50 75c-9 5-24 5-30-6 12 1 11-11 18-15-8 2-13 1-15-4 11-1 11-15 25-17l5 13 9-14 7 21" fill="url(#accent)"/>
+    <path d="M36 58q8-1 14-7m-13 15q8-2 14-7" stroke="#c9ebd3" stroke-width="2.5" fill="none"/>
+    <path d="M42 61c3-12 18-23 33-20 15 0 28 11 32 24 6 17-2 29-18 36-13 6-35 5-47-3-7-4-13-12-9-19 2-5 6-7 9-8z"/>
+    <path d="M35 83c11 2 18 0 25-2 11-3 23-5 30-1 8 5 7 15-3 20-13 5-32 3-43-4-5-3-8-8-9-13z" fill="url(#belly)" stroke="none"/>
+    <path d="M49 58q7-9 15-10" stroke="#d2f8df" stroke-width="3.5" fill="none"/>
+    <path d="M103 80c7-6 15-9 23-8m-20 16 9-5m-11-20 9-3" stroke="#539b9e" stroke-width="2.5" fill="none"/>
+    <path d="M45 98c-8 1-14 12-11 20q9 6 24 1l7-15m40-4c-10 1-14 11-12 21q10 5 28-1l3-13" fill="url(#skin)"/>
+    <path d="m37 113 7-4 8 2-6 4zm60 1 8-5 9 3-9 5z" fill="#cae9db" stroke="none"/>
+    <path d="M81 44l3 10 8-5" fill="#8abdb5" stroke-width="2"/>
+    <g fill="#e4b1a4" stroke="none"><ellipse cx="40" cy="80" rx="4.5" ry="2.7"/><ellipse cx="87" cy="76" rx="5.5" ry="2.8"/></g>
+    <ellipse cx="47" cy="73" rx="3.7" ry="5.3" fill="#28495f" stroke="none"/><circle cx="45.9" cy="70.8" r="1.45" fill="#fff9e9" stroke="none"/> <ellipse cx="79" cy="69" rx="4.4" ry="6.2" fill="#28495f" stroke="none"/><circle cx="77.9" cy="66.8" r="1.45" fill="#fff9e9" stroke="none"/>
+    <path d="M55 81q4 4 9-1" fill="none" stroke-width="2.3"/>
+  </g>
+</svg>

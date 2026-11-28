@@ -6,8 +6,9 @@
 | 2주차 | 로봇 수리소 (고장 난 부품 찾기) | https://hongorthod-jpg.github.io/discovery-lab/week2/ |
 | 3주차 | 외계 식물 연구소 (가장 좋은 재배법 찾기) | https://hongorthod-jpg.github.io/discovery-lab/week3/ |
 | 4주차 | 수상한 연구 보고서 (실험 기록으로 주장 심사하기) | https://hongorthod-jpg.github.io/discovery-lab/week4/ |
+| 5주차 | 몬스터 원정대 (결과를 보기 전에 원정 계획하기) | https://hongorthod-jpg.github.io/discovery-lab/week5/ |
 
-게임들은 화면 위의 링크로 오갈 수 있고, 기록은 주차별로 따로 저장됩니다. 아래는 1주차 설명이며, 2~4주차는 각 주차 제목 아래에 있습니다.
+게임들은 화면 위의 링크로 오갈 수 있고, 기록은 주차별로 따로 저장됩니다. 아래는 1주차 설명이며, 2~5주차는 각 주차 제목 아래에 있습니다.
 
 1~3주차는 **↺ 새 문제 → 새 문제로 시작**, 4주차는 **다시 하기 → 다시 시작**을 누르세요. 새 게임마다 광석의 법칙, 로봇의 고장 부품, 식물의 최적 재배법, 보고서별 정답 도장이 달라집니다. 한 게임 안에서는 같은 실험의 결과가 항상 같습니다. 새로고침하면 풀던 문제를 이어서 합니다. 보호자 화면과 JSON에는 각 주차의 가장 최근 플레이만 보관합니다.
 
@@ -103,3 +104,15 @@
 | `tests/week4-browser.js` | Playwright Chromium을 이용한 화면·완주 검사 |
 
 개발 점검은 `node tests/week4.js`로 실행합니다. Playwright와 Chromium을 설치한 개발 환경에서는 `node tests/week4-browser.js`도 실행할 수 있습니다.
+
+
+## 5주차 — 몬스터 원정대
+
+아이는 원정대장이 되어 수수께끼 문을 여는 능력을 찾아냅니다. 몬스터를 미리 골라 보내고, 돌아온 기록을 읽은 뒤 **알아냈어요** 또는 **한 번 더 원정 보내기**를 선택합니다. 마지막 미션에서는 다른 대장들의 다섯 계획을 검토하고 부족한 계획을 고칩니다.
+
+첫 플레이는 지시서의 미션 순서와 문으로 시작합니다. **↺ 처음부터 → 새 원정 시작**을 누르면 세 문의 정답과 작전 검토 순서가 바뀝니다. 진행 중인 명령, 메모, 기록은 새로고침 후에도 이어집니다. 보호자 화면에서는 최근 플레이의 원정, 결정 시점, 처음 찍은 도장, 힌트를 확인하고 JSON을 내려받을 수 있습니다.
+
+온라인에서 [몬스터 원정대](https://hongorthod-jpg.github.io/discovery-lab/week5/)를 열거나, 오프라인에서 `week5/index.html`을 엽니다. [개발 지시서와 구현 메모](docs/WEEK05_MONSTER_EXPEDITION.md)에 미션 구성과 판정 기준이 있습니다.
+
+- `node tests/week5.js`로 모든 몬스터 조합과 원정 진행을 검증합니다.
+- Playwright Chromium이 있는 환경에서는 `node tests/week5-browser.js`로 휴대폰과 태블릿의 실제 조작을 점검합니다.

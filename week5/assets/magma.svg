@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 140" role="img" aria-labelledby="title">
+  <title id="title">마그마록</title>
+  <defs>
+    <linearGradient id="skin" x1=".2" y1="0" x2=".75" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#e6a698"/><stop offset=".5" stop-color="#bc787a"/><stop offset="1" stop-color="#916577"/></linearGradient>
+    <linearGradient id="accent" x1=".25" y1="0" x2=".8" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#ffd393"/><stop offset="1" stop-color="#a85c5d"/></linearGradient>
+    <linearGradient id="belly" x1=".4" y1="0" x2=".55" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#fff8da"/><stop offset="1" stop-color="#e7bd9b"/></linearGradient>
+  </defs>
+  <ellipse cx="90" cy="126" rx="54" ry="6" fill="#2c264a" opacity=".16"/>
+  <g fill="url(#skin)" stroke="#513e53" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Basalt-backed round digger with seams between broad mineral plates. -->
+    <path d="M118 92c14 1 28-4 32-16 8 7 8 21-1 29-6 6-15 8-29 8" fill="#946779"/>
+    <path d="M52 94q-9 15-6 26 10 7 24 1l8-16m22-9 8 25q10 5 23-3l-6-18" fill="#9a747c"/>
+    <path d="M43 80c-1-22 13-41 34-48 22-7 45-2 58 14 12 15 19 34 14 47-5 18-26 23-50 23-25 0-47-8-56-21z"/>
+    <path d="m60 42 12-14 18-5 9 11-9 14-20 4z" fill="#8c6a7a"/>
+    <path d="m94 35 10-11 18 3 10 12-9 14-18-2z" fill="#83677b"/>
+    <path d="m125 55 11-10 14 13 3 18-11 8-15-9z" fill="#846c7b"/>
+    <path d="m76 33 9-6 5 2m18 3 8 1 5 5m17 19 5 10" stroke="#ffcd91" stroke-width="2.5" fill="none"/>
+    <path d="m90 50 7-10 8 11 17 5m14 31-12-6-7 5" stroke="#f5a279" stroke-width="3" fill="none"/>
+    <path d="M31 74c2-12 9-17 18-23l-1-11c9 1 15 5 18 10 9-3 20-3 28 2 11 8 17 21 15 34-3 14-13 22-28 25-15 2-37-2-48-11-10-7-12-16-7-21z"/>
+    <path d="M33 69l4-16 10-10 1 16-6 13zm46-17 9-16q6 8 4 20l-6 6z" fill="url(#accent)" stroke-width="2.5"/>
+    <path d="M27 89c6-5 15-5 25-1 10 4 21 1 30-1 9-2 14 2 13 7-2 10-14 14-28 13-20-1-35-7-40-18z" fill="url(#belly)" stroke="none"/>
+    <path d="M45 102c-9 3-11 15-8 20q12 6 24-2l4-13m44-9c-8 3-10 14-7 24q12 6 26-3l-2-14"/>
+    <path d="m39 115 7-3 6 2m53-1 8-4 7 3" fill="none" stroke="#f2b89e" stroke-width="2.5"/>
+    <ellipse cx="42" cy="80" rx="4" ry="5.6" fill="#513e53" stroke="none"/><circle cx="40.9" cy="77.8" r="1.45" fill="#fff9e9" stroke="none"/> <ellipse cx="79" cy="76" rx="4.5" ry="6.2" fill="#513e53" stroke="none"/><circle cx="77.9" cy="73.8" r="1.45" fill="#fff9e9" stroke="none"/>
+    <path d="M54 85q5 5 10 0" fill="none" stroke-width="2.4"/>
+    <g fill="#e9a48f" stroke="none"><ellipse cx="34" cy="87" rx="4" ry="2.5"/><ellipse cx="88" cy="83" rx="5" ry="2.7"/></g>
+    <path d="M55 62q6-5 14-5" fill="none" stroke="#efbdac" stroke-width="3"/>
+  </g>
+</svg>

@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 140" role="img" aria-labelledby="title">
+  <title id="title">피닉스</title>
+  <defs>
+    <linearGradient id="skin" x1=".2" y1="0" x2=".75" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#ffcf9e"/><stop offset=".5" stop-color="#f19c77"/><stop offset="1" stop-color="#c77880"/></linearGradient>
+    <linearGradient id="accent" x1=".25" y1="0" x2=".8" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#ffbd83"/><stop offset="1" stop-color="#bd657d"/></linearGradient>
+    <linearGradient id="belly" x1=".4" y1="0" x2=".55" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#fff8da"/><stop offset="1" stop-color="#efd19b"/></linearGradient>
+  </defs>
+  <ellipse cx="90" cy="126" rx="54" ry="6" fill="#2c264a" opacity=".16"/>
+  <g fill="url(#skin)" stroke="#684453" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <!-- A cinnamon-plumed little bird, with long, layered ribbon tail feathers. -->
+    <path d="M104 100c28-20 17-46 33-68 4-6 9-10 13-10-2 11 4 18 2 32 6-5 12-9 19-9-2 19-15 37-36 51 13-3 21-8 27-14 0 13-16 25-44 28z" fill="url(#accent)"/>
+    <path d="M124 94c10-15 12-36 19-50m-9 45c8-12 19-20 26-29" stroke="#ffe4a4" stroke-width="2.6" fill="none"/>
+    <path d="M81 103q0 11-5 15l-8 3q-2 4 5 4l7-2 4 2q4-1 3-5l4-11m12-5 3 12-5 5q-2 4 3 4l7-4 5 1q4-2 0-5l-3-14" fill="#d49a7b" stroke-width="2.6"/>
+    <path d="M48 73c-7-20 2-38 21-45 17-6 35-1 46 12 5 6 9 14 10 24l14 18-7 15-11 7c-3 11-22 18-42 13-18-4-29-16-31-31z"/>
+    <path d="M64 31c4-10 9-16 16-20-1 7 3 10 3 15 8-10 17-13 25-12-6 7-4 12-13 19l-11 4" fill="url(#accent)"/>
+    <path d="M53 75c4-4 12-6 20-1 9 5 20 4 28-1-1 9-4 14-7 17l6-1c-1 9-5 14-12 17l2 5c-19-1-37-13-37-28z" fill="url(#belly)" stroke="none"/>
+    <path d="M96 70c8-8 17-8 25-1l13 10-10 3 8 4-12 3 5 3c-10 3-23 0-29-6-4-4-4-11 0-16z" fill="url(#accent)"/>
+    <path d="m105 73 12 5m-14 2 12 4" fill="none" stroke="#f9c495" stroke-width="2.1"/>
+    <path d="M65 62c-7-3-16-3-22 2l13 6z" fill="#f4bb72" stroke-width="2.2"/>
+    <ellipse cx="59" cy="55" rx="3.7" ry="5.3" fill="#684453" stroke="none"/><circle cx="57.9" cy="52.8" r="1.45" fill="#fff9e9" stroke="none"/> <ellipse cx="89" cy="51" rx="4.3" ry="6" fill="#684453" stroke="none"/><circle cx="87.9" cy="48.8" r="1.45" fill="#fff9e9" stroke="none"/>
+    <path d="M62 40q4-5 10-6" fill="none" stroke="#ffe8b9" stroke-width="3"/>
+    <g fill="#e3918c" stroke="none"><ellipse cx="53" cy="61" rx="4" ry="2.5"/><ellipse cx="97" cy="58" rx="5" ry="2.7"/></g>
+    <path d="m60 88 6 3 2-4m4 10 6 1 1-3" stroke="#dec192" stroke-width="2.2" fill="none"/>
+  </g>
+</svg>
