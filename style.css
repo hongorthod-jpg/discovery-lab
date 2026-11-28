@@ -155,3 +155,10 @@ small { font-weight: 600; }
 
 @media (max-width: 680px) { #goal { font-size: 20px; } .sentence { font-size: 22px; } .opt { font-size: 19px; } .chip, .res { font-size: 16px; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+
+/* 법칙 제출의 책임: 실패 비용 안내와 결과 구분 */
+.big.law small { display: block; font-size: 14px; line-height: 1.1; }
+.verdict small { display: block; font-size: 18px; font-weight: 700; opacity: .9; }
+.verdict.mid { color: #ffd98a; }
+.cost { margin: 0; text-align: center; font-size: 26px; font-weight: 800; color: #ff9c9c; }
+#overlay input[type=number] { width: 70px; margin-right: 10px; }

@@ -15,11 +15,18 @@ var CONDS = {
   temp:  { name: '온도', subj: '온도가', vals: ['낮음', '높음'], cls: ['v-cold', 'v-hot'] },
   wind:  { name: '바람', subj: '바람이', vals: ['약함', '강함'], cls: ['v-calm', 'v-windy'] }
 };
-// 원인은 광석마다 하나이고 서로 다르다. 에너지는 전체 조합 수보다 적다.
+/* ── 조정할 수 있는 수치 ──────────────────────────────────────────
+   실제로 해 보면서 바꾸는 값. 보호자 화면의 "에너지 설정"에서도 바꿀 수 있고,
+   거기서 바꾼 값은 그 기기에 저장되어 아래 기본값보다 먼저 쓰인다. */
+var DEFAULTS = {
+  energy: [3, 6, 6],   // 광석 1·2·3의 에너지 (실험 1번에 1씩 쓴다)
+  failCost: 2          // 법칙 제출이 실패(법칙 오류·증거 부족)했을 때 줄어드는 에너지
+};
+// 원인은 광석마다 하나이고 서로 다르다.
 var ORES = [
-  { id: 'ore1', conds: ['light', 'temp'],         cause: 'temp',  value: 1, energy: 3, art: 'a', hue: 0 },
-  { id: 'ore2', conds: ['light', 'temp', 'wind'], cause: 'light', value: 1, energy: 6, art: 'b', hue: 0 },
-  { id: 'ore3', conds: ['light', 'temp', 'wind'], cause: 'wind',  value: 1, energy: 6, art: 'a', hue: 70 }
+  { id: 'ore1', conds: ['light', 'temp'],         cause: 'temp',  value: 1, art: 'a', hue: 0 },
+  { id: 'ore2', conds: ['light', 'temp', 'wind'], cause: 'light', value: 1, art: 'b', hue: 0 },
+  { id: 'ore3', conds: ['light', 'temp', 'wind'], cause: 'wind',  value: 1, art: 'a', hue: 70 }
 ];
 function glows(ore, vals) { return vals[ore.cause] === ore.value; }
 function combos(ore) {
@@ -55,16 +62,21 @@ function pickTests(ore, recs, law) {
 }
 
 /* ───────── 저장 (실패해도 게임은 계속된다) ───────── */
-function newOreLog(ore) {
-  return { id: ore.id, found: false, law: null, energy: ore.energy, round: 1, records: [],
-           experiments: [], submissions: [], hintLevel: 0, hints: [], energyDepletions: 0, firstSubmitSuccessNoHint: null };
+function newOreLog(ore, i) {
+  return { id: ore.id, found: false, law: null, energy: maxEnergy(i), records: [], mustExperiment: false,
+           experiments: [], submissions: [], hintLevel: 0, hints: [], energyDepletions: 0, recharges: 0, firstSubmitSuccessNoHint: null };
 }
 function newRun() { return { id: Date.now(), startedAt: now(), lastAt: now(), oreIdx: 0, finished: false, ores: ORES.map(newOreLog) }; }
+function cfg() { return (S && S.config) || DEFAULTS; }
+function maxEnergy(i) { var e = cfg().energy; return (e && e[i] > 0) ? e[i] : DEFAULTS.energy[i]; }
+function failCost() { var c = cfg().failCost; return c >= 0 ? c : DEFAULTS.failCost; }
 function load() {
   try { var s = JSON.parse(localStorage.getItem(KEY)); if (s && s.v === 2 && s.run && s.run.ores && s.run.ores.length === ORES.length) return s; } catch (e) {}
   return null;
 }
-var S = load() || { v: 2, run: newRun(), history: [], sound: true };
+var S = load();
+if (!S) { S = { v: 2, history: [], sound: true }; S.run = newRun(); }
+if (S.run.ores[0].recharges === undefined) { S.history.push(S.run); S.run = newRun(); }   // 예전 형식의 진행 기록은 보관하고 새로 시작한다
 function save() { S.run.lastAt = now(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
 
 /* ───────── 효과음 ───────── */
@@ -155,7 +167,7 @@ function benchHTML(ore, sel, st) {
 function drawLab() {
   drawTop();
   if (S.run.finished) { drawFinale(); return; }
-  var c = cur(), ore = c.ore, L = c.log, sel = ui.sel;
+  var c = cur(), ore = c.ore, L = c.log, sel = ui.sel, maxE = maxEnergy(S.run.oreIdx);
   var ready = ore.conds.every(function (k) { return sel[k] != null; });
   var ctrl = ore.conds.map(function (k) {
     return '<div class="grp"><span>' + CONDS[k].name + '</span><div>' + [0, 1].map(function (v) {
@@ -163,10 +175,10 @@ function drawLab() {
       return '<button class="opt ' + CONDS[k].cls[v] + (sel[k] === v ? ' sel' : '') + (sg ? ' suggest' : '') + '" data-act="set" data-k="' + k + '" data-v="' + v + '">' + CONDS[k].vals[v] + '</button>';
     }).join('') + '</div></div>';
   }).join('');
-  var pips = ''; for (var i = 0; i < ore.energy; i++) pips += '<i class="' + (i < L.energy ? 'full' : '') + '">⚡</i>';
+  var pips = ''; for (var i = 0; i < Math.max(maxE, L.energy); i++) pips += '<i class="' + (i < L.energy ? 'full' : '') + '">⚡</i>';
   var runBtn = L.found ? '<button class="big" data-act="next">' + (S.run.oreIdx < ORES.length - 1 ? '다음 광석 ▶' : '끝! ▶') + '</button>'
     : L.energy > 0 ? '<button class="big" data-act="run"' + (ready && !ui.busy ? '' : ' disabled') + '>실험 <small>⚡-1</small></button>'
-    : '<button class="big refill" data-act="refill">🔋 새 에너지로 다시</button>';
+    : '<button class="big refill" data-act="refill">🔋 에너지 충전</button>';
   var recs = L.records.length ? L.records.map(function (r, i) {
     return '<li class="' + (ui.hlRows.indexOf(i) >= 0 ? 'hl' : '') + (r.verify ? ' ver' : '') + '"><b>' + (r.verify ? '검증' : (i + 1)) + '</b>' +
       ore.conds.map(function (k) { return chip(k, r.vals[k]); }).join('') + resChip(r.r) + '</li>';
@@ -178,7 +190,7 @@ function drawLab() {
       '<section class="equip">' + benchHTML(ore, sel, ui.st) + '<div class="energy" aria-label="에너지 ' + L.energy + '">' + pips + '</div>' + ctrl + runBtn + '</section>' +
       '<section class="side"><h3>실험 기록</h3><ol class="recs">' + recs + '</ol>' +
         (ui.hintMsg ? '<p class="hintMsg">💡 ' + ui.hintMsg + '</p>' : '') +
-        (L.found ? '' : '<div class="actions"><button class="big law" data-act="law">법칙 제출</button><button class="big alt" data-act="hint">💡 힌트</button></div>') +
+        (L.found ? '' : '<div class="actions"><button class="big law" data-act="law"' + (L.mustExperiment ? ' disabled' : '') + '>법칙 제출' + (L.mustExperiment ? '<small>실험 먼저</small>' : '') + '</button><button class="big alt" data-act="hint">💡 힌트</button></div>') +
       '</section></div>';
   H = labHandlers;
   var ol = stage.querySelector('.recs'); if (ol) ol.scrollTop = ol.scrollHeight;
@@ -195,18 +207,23 @@ var labHandlers = {
       var vals = {}; ore.conds.forEach(function (k) { vals[k] = ui.sel[k]; });
       var r = glows(ore, vals);
       var mine = L.records.filter(function (x) { return !x.verify; }), prev = mine[mine.length - 1];
+      var before = consistentLaws(ore, L.records).length, isNew = !tried(ore, L.records, vals);
       L.energy--;
       L.records.push({ vals: vals, r: r });
-      L.experiments.push({ n: L.experiments.length + 1, round: L.round, conditions: valsText(ore, vals), glow: r,
-                           changedFromPrevious: prev ? diffCount(ore, prev.vals, vals) : null, at: now() });
+      var after = consistentLaws(ore, L.records).length;
+      // 실험 횟수가 아니라, 이 실험이 가능한 법칙 후보를 얼마나 줄였는지를 적는다
+      L.experiments.push({ n: L.experiments.length + 1, conditions: valsText(ore, vals), glow: r,
+                           changedFromPrevious: prev ? diffCount(ore, prev.vals, vals) : null,
+                           candidatesBefore: before, candidatesAfter: after, repeated: !isNew, at: now() });
+      if (isNew) L.mustExperiment = false;   // 실패한 뒤에는 새로운 실험을 해야 다시 제출할 수 있다
       if (L.energy === 0) L.energyDepletions++;
       save();
       ui.busy = false; ui.st = r ? 'lit' : 'dark'; (r ? sfx.glow : sfx.dud)(); drawLab();
     }, ms(700));
   },
-  refill: function () {   // 벌 없이 같은 광석을 새 에너지로 다시 시작한다
-    var c = cur(); c.log.energy = c.ore.energy; c.log.records = []; c.log.round++; save();
-    resetUi(); drawLab();
+  refill: function () {   // 충전해도 지금까지의 실험 기록은 그대로 둔다
+    var c = cur(); c.log.energy = maxEnergy(S.run.oreIdx); c.log.recharges++; save();
+    ui.st = 'idle'; drawLab();
   },
   hint: function () {
     var c = cur(), ore = c.ore, L = c.log;
@@ -252,7 +269,7 @@ function openLaw() {
     modal.innerHTML = '<div class="sheet"><p class="sentence">' + sentence + '</p>' +
       '<div class="blocks">' + ore.conds.map(function (k) { return '<button class="opt' + (pick.cond === k ? ' sel' : '') + '" data-act="lc" data-k="' + k + '">' + CONDS[k].name + '</button>'; }).join('') + '</div>' +
       '<div class="blocks">' + (pick.cond ? [0, 1].map(function (v) { return '<button class="opt ' + CONDS[pick.cond].cls[v] + (pick.val === v ? ' sel' : '') + '" data-act="lv" data-v="' + v + '">' + CONDS[pick.cond].vals[v] + '</button>'; }).join('') : '') + '</div>' +
-      '<div class="actions"><button class="big alt" data-act="lclose">닫기</button><button class="big law" data-act="lsubmit"' + (pick.cond && pick.val != null ? '' : ' disabled') + '>제출</button></div></div>';
+      '<div class="actions"><button class="big alt" data-act="lclose">닫기</button><button class="big law" data-act="lsubmit"' + (pick.cond && pick.val != null ? '' : ' disabled') + '>제출' + (failCost() ? '<small>실패하면 ⚡-' + failCost() + '</small>' : '') + '</button></div></div>';
   }
   H = { lc: function (el) { pick.cond = el.dataset.k; pick.val = null; draw(); },
         lv: function (el) { pick.val = +el.dataset.v; draw(); },
@@ -262,22 +279,37 @@ function openLaw() {
 }
 function closeModal() { modal.hidden = true; modal.innerHTML = ''; drawLab(); }
 
-/* ── 법칙 제출 → 실험실의 검증 실험 ── */
+/* ── 법칙 제출 ──
+   결과는 세 가지다.
+   · 법칙 오류: 법칙이 실제와 다르다. 반례를 보여 준다.
+   · 증거 부족: 법칙은 맞지만, 내 실험 기록에 맞는 법칙이 아직 여러 개다. 맞혔어도 성공이 아니다.
+   · 연구 성공: 법칙이 맞고, 내 실험 기록이 가능한 법칙을 이것 하나로 좁혔다.
+   실패(법칙 오류·증거 부족)하면 에너지가 줄고, 새로운 실험을 해야 다시 제출할 수 있다. */
+function judge(ore, recs, law) {
+  var cons = consistentLaws(ore, recs);
+  var right = law.cond === ore.cause && law.val === ore.value;
+  return { candidates: cons.length, right: right,
+           fitsRecords: cons.some(function (l) { return l.cond === law.cond && l.val === law.val; }),
+           outcome: !right ? '법칙 오류' : cons.length === 1 ? '연구 성공' : '증거 부족' };
+}
 function submitLaw(law) {
   var c = cur(), ore = c.ore, L = c.log;
-  var cons = consistentLaws(ore, L.records);
-  var tests = pickTests(ore, L.records, law);
-  var success = tests.every(function (t) { return t.predicted === t.actual; });
-  L.submissions.push({ n: L.submissions.length + 1, law: lawText(law), at: now(),
-    recordsAtSubmit: L.records.length, lawsStillPossible: cons.length,
-    evidence: cons.length === 1 ? '충분' : '부족',
-    lawFitsRecords: cons.some(function (l) { return l.cond === law.cond && l.val === law.val; }),
-    hintLevelAtSubmit: L.hintLevel, energyLeft: L.energy,
+  var j = judge(ore, L.records, law), success = j.outcome === '연구 성공';
+  var tests = j.outcome === '증거 부족' ? [] : pickTests(ore, L.records, law);   // 증거 부족일 때는 검증 실험으로 새 정보를 주지 않는다
+  var cost = success ? 0 : Math.min(failCost(), L.energy);
+  L.submissions.push({ n: L.submissions.length + 1, law: lawText(law), at: now(), outcome: j.outcome,
+    recordsAtSubmit: L.records.length, lawsStillPossible: j.candidates, evidence: j.candidates === 1 ? '충분' : '부족',
+    lawFitsRecords: j.fitsRecords, hintLevelAtSubmit: L.hintLevel, energyBefore: L.energy, energyLost: cost,
     tests: tests.map(function (t) { return { conditions: valsText(ore, t.vals), predicted: t.predicted, actual: t.actual, untried: t.untried }; }),
     success: success });
   if (L.firstSubmitSuccessNoHint === null) L.firstSubmitSuccessNoHint = success && L.hintLevel === 0;
   if (success) { L.found = true; L.law = law; L.foundAt = now(); }
-  else tests.forEach(function (t) { if (t.predicted !== t.actual && !tried(ore, L.records, t.vals)) L.records.push({ vals: t.vals, r: t.actual, verify: true }); });
+  else {
+    var was = L.energy; L.energy -= cost; if (was > 0 && L.energy === 0) L.energyDepletions++;
+        tests.forEach(function (t) { if (t.predicted !== t.actual && !tried(ore, L.records, t.vals)) L.records.push({ vals: t.vals, r: t.actual, verify: true }); });
+    // 새로운 실험을 해야 다시 제출할 수 있다 (해 볼 실험이 남아 있지 않으면 막지 않는다)
+    L.mustExperiment = combos(ore).some(function (v) { return !tried(ore, L.records, v); });
+  }
   save();
 
   var shown = 0;   // 검증 실험을 하나씩 보여 준다
@@ -289,13 +321,17 @@ function submitLaw(law) {
         '<span class="vs"><small>내 법칙</small>' + resChip(t.predicted) + '</span><span class="vs"><small>결과</small>' + resChip(t.actual) + '</span><span class="mark">' + (ok ? '✔' : '✘') + '</span></li>';
     }).join('');
     var done = shown >= tests.length;
+    var verdict = success ? '<p class="verdict ok">🎉 연구 성공!</p>'
+      : j.outcome === '법칙 오류' ? '<p class="verdict bad">법칙 오류 <small>반례가 있어</small></p>'
+      : '<p class="verdict mid">증거 부족 <small>내 기록에 맞는 법칙이 아직 ' + j.candidates + '개</small></p>';
     modal.hidden = false;
-    modal.innerHTML = '<div class="sheet"><p class="sentence">' + lawText(law) + '.</p><ol class="recs tests">' + rows + '</ol>' +
-      (done ? '<p class="verdict ' + (success ? 'ok' : 'bad') + '">' + (success ? '🎉 법칙 발견!' : '반례가 있어!') + '</p>' +
-        '<div class="actions"><button class="big" data-act="vclose">' + (success ? '좋아!' : '계속 연구하기') + '</button></div>' : '') + '</div>';
+    modal.innerHTML = '<div class="sheet"><p class="sentence">' + lawText(law) + '.</p>' + (tests.length ? '<ol class="recs tests">' + rows + '</ol>' : '') +
+      (done ? verdict + (cost ? '<p class="cost">⚡ -' + cost + '</p>' : '') +
+        '<div class="actions"><button class="big" data-act="vclose">' + (success ? '좋아!' : '실험 더 하기') + '</button></div>' : '') + '</div>';
   }
   H = { vclose: function () { resetUi(); if (success) ui.st = 'lit'; closeModal(); } };
   draw();
+  if (!tests.length) { sfx.dud(); return; }
   (function step() {
     setTimeout(function () {
       shown++; var t = tests[shown - 1];
@@ -328,35 +364,51 @@ G.pclose = function () { ov.hidden = true; ov.innerHTML = ''; };
 function oreReport(ore, L, i) {
   var ex = L.experiments, changed = ex.filter(function (e) { return e.changedFromPrevious != null; });
   var one = changed.filter(function (e) { return e.changedFromPrevious === 1; }).length;
-  var h = '<h2>광석 ' + (i + 1) + ' <span class="small">조건 ' + ore.conds.length + '개 · 에너지 ' + ore.energy + ' · 정답: ' + lawText({ cond: ore.cause, val: ore.value }) + '</span></h2>';
+  var h = '<h2>광석 ' + (i + 1) + ' <span class="small">조건 ' + ore.conds.length + '개 · 에너지 ' + maxEnergy(i) + ' · 정답: ' + lawText({ cond: ore.cause, val: ore.value }) + '</span></h2>';
   if (!ex.length && !L.submissions.length && !L.hints.length) return h + '<p>아직 시작하지 않았습니다.</p>';
   h += '<table><tr><th>법칙 발견</th><td>' + (L.found ? '예 (' + when(L.foundAt) + ')' : '아직') + '</td></tr>' +
     '<tr><th>힌트 없이 첫 제출에 성공</th><td>' + (L.firstSubmitSuccessNoHint === null ? '제출 전' : L.firstSubmitSuccessNoHint ? '예' : '아니요') + '</td></tr>' +
     '<tr><th>실험 횟수</th><td>' + ex.length + '회</td></tr>' +
+    '<tr><th>실험이 법칙 후보를 줄인 정도</th><td>' + (ex.length ? '후보 ' + ex[0].candidatesBefore + '개 → ' + ex.map(function (e) { return e.candidatesAfter; }).join(' → ') +
+      ' <span class="small">(후보를 줄인 실험 ' + ex.filter(function (e) { return e.candidatesAfter < e.candidatesBefore; }).length + '회 / 전체 ' + ex.length + '회. 1개가 되면 증거 충분)</span>' : '-') + '</td></tr>' +
     '<tr><th>직전 실험에서 바꾼 조건 수</th><td>' + (changed.length ? changed.map(function (e) { return e.changedFromPrevious; }).join(', ') + ' <span class="small">(하나만 바꾼 실험 ' + one + '회 / 직전 실험이 있는 실험 ' + changed.length + '회)</span>' : '-') + '</td></tr>' +
     '<tr><th>법칙 제출 횟수</th><td>' + L.submissions.length + '회</td></tr>' +
     '<tr><th>힌트 사용</th><td>' + (L.hints.length ? L.hintLevel + '단계까지 (' + L.hints.length + '번 누름)' : '없음') + '</td></tr>' +
-    '<tr><th>에너지 소진</th><td>' + L.energyDepletions + '회</td></tr></table>';
-  if (L.submissions.length) h += '<h3>법칙 제출</h3><table><tr><th>#</th><th>제출한 법칙</th><th>그때까지의 증거</th><th>힌트</th><th>검증 결과</th></tr>' + L.submissions.map(function (s) {
+    '<tr><th>에너지 소진 / 충전</th><td>' + L.energyDepletions + '회 / ' + L.recharges + '회</td></tr></table>';
+  if (L.submissions.length) h += '<h3>법칙 제출</h3><table><tr><th>#</th><th>제출한 법칙</th><th>그때까지의 증거</th><th>힌트</th><th>결과</th><th>에너지</th></tr>' + L.submissions.map(function (s) {
     return '<tr><td>' + s.n + '</td><td>' + esc(s.law) + '</td><td>' + s.evidence + ' <span class="small">(기록 ' + s.recordsAtSubmit + '줄, 가능한 법칙 ' + s.lawsStillPossible + '개' + (s.lawFitsRecords ? '' : ', 제출한 법칙이 기록과 어긋남') + ')</span></td><td>' +
-      (s.hintLevelAtSubmit ? s.hintLevelAtSubmit + '단계' : '없음') + '</td><td>' + (s.success ? '성공' : '반례 나옴') + '</td></tr>'; }).join('') + '</table>';
+      (s.hintLevelAtSubmit ? s.hintLevelAtSubmit + '단계' : '없음') + '</td><td>' + esc(s.outcome) + '</td><td>' + (s.energyLost ? '-' + s.energyLost : '-') + '</td></tr>'; }).join('') + '</table>';
   if (ex.length) h += '<h3>실험 기록</h3><p class="small">' + ex.map(function (e) {
-    return e.n + ') ' + esc(e.conditions) + (e.glow ? ' → 빛남' : ' → 안 빛남') + (e.changedFromPrevious != null ? ' [바꾼 조건 ' + e.changedFromPrevious + '개]' : ' [첫 실험]'); }).join('<br>') + '</p>';
+    return e.n + ') ' + esc(e.conditions) + (e.glow ? ' → 빛남' : ' → 안 빛남') + (e.changedFromPrevious != null ? ' [바꾼 조건 ' + e.changedFromPrevious + '개]' : ' [첫 실험]') + ' [후보 ' + e.candidatesBefore + '→' + e.candidatesAfter + ']' + (e.repeated ? ' [이미 한 실험]' : ''); }).join('<br>') + '</p>';
   return h;
 }
 function showReport() {
   var run = S.run;
   ov.innerHTML = '<div class="wrap"><h1>DISCOVERY LAB — 플레이 관찰 기록</h1>' +
-    '<p class="small">아이가 실제로 한 행동만 적습니다. 점수나 등급이 아니며, 한 번의 플레이로 능력을 단정할 수 없습니다. “증거 충분”은 제출하던 때의 기록만으로 가능한 법칙이 하나로 좁혀졌다는 뜻입니다.</p>' +
+    '<p class="small">아이가 실제로 한 행동만 적습니다. 점수나 등급이 아니며, 한 번의 플레이로 능력을 단정할 수 없습니다. “증거 충분”은 제출하던 때의 기록만으로 가능한 법칙이 하나로 좁혀졌다는 뜻입니다. 법칙을 맞혔어도 증거가 부족하면 “연구 성공”이 아니라 “증거 부족”으로 남습니다.</p>' +
     '<button class="pbtn" data-act="pdown">기록 내려받기 (JSON)</button><button class="pbtn warn" data-act="pwipe">기록 지우기</button><button class="pbtn gray" data-act="pclose">닫기</button>' +
     '<table><tr><th>시작</th><td>' + when(run.startedAt) + '</td></tr><tr><th>마지막 활동</th><td>' + when(run.lastAt) + '</td></tr>' +
     '<tr><th>세 광석 모두 발견</th><td>' + (run.finished ? '예' : '아니요') + '</td></tr><tr><th>이전 플레이</th><td>' + S.history.length + '회 (내려받기 파일에 포함)</td></tr></table>' +
+    '<h2>에너지 설정 <span class="small">해 보면서 조정하세요. 저장하면 아직 못 찾은 광석의 에너지가 새 값으로 채워집니다.</span></h2>' +
+    '<p>' + ORES.map(function (o, i) { return '광석 ' + (i + 1) + ' <input class="cfgE" type="number" min="1" max="20" value="' + maxEnergy(i) + '"> '; }).join('') +
+    ' 제출 실패 시 줄어드는 에너지 <input id="cfgC" type="number" min="0" max="10" value="' + failCost() + '"> ' +
+    '<button class="pbtn" data-act="pcfg">저장</button><button class="pbtn gray" data-act="pcfgReset">기본값</button> <span id="cfgMsg" class="small"></span></p>' +
     ORES.map(function (o, i) { return oreReport(o, run.ores[i], i); }).join('') +
     '<p class="small">기록은 이 기기의 이 브라우저에만 저장됩니다.</p></div>';
 }
+function applyCfg(c, msg) {
+  if (c) S.config = c; else delete S.config;
+  S.run.ores.forEach(function (L, i) { if (!L.found) L.energy = maxEnergy(i); });
+  save(); showReport(); $('#cfgMsg').textContent = msg; resetUi(); drawLab();
+}
+G.pcfg = function () {
+  var e = [].map.call(document.querySelectorAll('.cfgE'), function (x) { return Math.max(1, Math.min(20, parseInt(x.value, 10) || 1)); });
+  applyCfg({ energy: e, failCost: Math.max(0, Math.min(10, parseInt($('#cfgC').value, 10) || 0)) }, '저장했습니다.');
+};
+G.pcfgReset = function () { applyCfg(null, '기본값으로 되돌렸습니다.'); };
 G.pdown = function () {
   try {
-    var data = { exportedAt: now(), note: '관찰 기록입니다. 점수나 등급이 아닙니다.', current: S.run, previousRuns: S.history };
+    var data = { exportedAt: now(), note: '관찰 기록입니다. 점수나 등급이 아닙니다.', settings: { energy: ORES.map(function (o, i) { return maxEnergy(i); }), failCost: failCost() }, current: S.run, previousRuns: S.history };
     var a = document.createElement('a'), d = new Date();   // file:// 로 열어도 파일 이름이 지켜지도록 data: 주소를 쓴다
     a.href = 'data:application/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(data, null, 2));
     a.download = 'discovery-lab-record-' + d.getFullYear() + ('0' + (d.getMonth() + 1)).slice(-2) + ('0' + d.getDate()).slice(-2) + '.json';
@@ -366,12 +418,12 @@ G.pdown = function () {
 G.pwipe = function () {
   if (!confirm('이 기기에 저장된 플레이 기록을 모두 지울까요? 되돌릴 수 없습니다.')) return;
   try { localStorage.removeItem(KEY); localStorage.removeItem('discoveryLab.v1'); } catch (e) {}
-  S = { v: 2, run: newRun(), history: [], sound: S.sound };
+  S = { v: 2, history: [], sound: S.sound, config: S.config }; S.run = newRun();
   G.pclose(); resetUi(); drawLab();
 };
 
 /* ───────── 시작 ───────── */
-window.DL = { ORES: ORES, CONDS: CONDS, glows: glows, combos: combos, consistentLaws: consistentLaws, pickTests: pickTests, state: function () { return S; } };
+window.DL = { judge: judge, maxEnergy: maxEnergy, failCost: failCost, ORES: ORES, CONDS: CONDS, glows: glows, combos: combos, consistentLaws: consistentLaws, pickTests: pickTests, state: function () { return S; } };
 sndIcon(); resetUi();
 loadArt(function () {
   if (art('bg_lab')) { document.body.style.backgroundImage = 'linear-gradient(#0b1230b3, #0b1230d9), url("' + art('bg_lab') + '")'; document.body.classList.add('artBg'); }
