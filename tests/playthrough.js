@@ -72,7 +72,7 @@ async function report(page) {
 (async () => {
   const browser = await chromium.launch();
   const errors = [];
-  const fresh = async (opt) => { const c = await browser.newContext(Object.assign({ viewport: { width: 1024, height: 768 } }, opt || {})); const p = await c.newPage(); p.on('pageerror', e => errors.push(e.message)); p.on('console', m => m.type() === 'error' && !/Failed to load resource/.test(m.text()) && errors.push(m.text())); await p.goto(URL); return p; };
+  const fresh = async (opt) => { const c = await browser.newContext(Object.assign({ reducedMotion: 'reduce', viewport: { width: 1024, height: 768 } }, opt || {})); const p = await c.newPage(); p.on('pageerror', e => errors.push(e.message)); p.on('console', m => m.type() === 'error' && !/Failed to load resource/.test(m.text()) && errors.push(m.text())); await p.goto(URL); return p; };
 
   console.log('규칙표');
   let page = await fresh();
@@ -138,7 +138,7 @@ async function report(page) {
     }
   }
   // localStorage가 막혀도 진행되는가
-  const c = await browser.newContext(); const p2 = await c.newPage(); p2.on('pageerror', e => errors.push(e.message));
+  const c = await browser.newContext({ reducedMotion: 'reduce' }); const p2 = await c.newPage(); p2.on('pageerror', e => errors.push(e.message));
   await p2.addInitScript(() => { Storage.prototype.setItem = () => { throw new Error('quota'); }; Storage.prototype.getItem = () => { throw new Error('denied'); }; delete window.speechSynthesis; });
   await p2.goto(URL); const r2 = await play(p2, 'one');
   ok(r2.reached, '저장과 음성이 모두 막혀도 끝까지 진행');

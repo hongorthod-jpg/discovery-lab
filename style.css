@@ -197,3 +197,29 @@ body.artBg .scene { min-height: 34vh; display: flex; align-items: flex-end; just
 .st-dark .ore.art { filter: grayscale(.35) brightness(.8); }
 @keyframes artPulse { 50% { filter: drop-shadow(0 0 24px currentColor) drop-shadow(0 0 56px #fffc); } }
 @media (max-width: 640px) { #picoImg, #pico.art { width: 64px; height: auto; } .reactor { width: 210px; height: 210px; } }
+
+/* ── 지금 할 일 안내 ── */
+.guide { margin-bottom: 10px; }
+.goal { font-size: 19px; font-weight: 800; color: #ffe08a; margin-bottom: 6px; }
+.stepsBar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.stepsBar i { color: #7f8fc0; font-style: normal; }
+.stp { padding: 6px 12px; border-radius: 14px; background: #ffffff14; color: #9fb0d8; font-size: 16px; font-weight: 700; }
+.stp.past { color: #7fdca8; } .stp.past::after { content: " ✔"; }
+.stp.cur { background: #ffb829; color: #3a2500; font-size: 18px; box-shadow: 0 0 0 3px #ffb82955; }
+.qbox { margin: 12px auto 0; max-width: 760px; text-align: center; font-size: 23px; font-weight: 800; color: #fff; background: #ffffff1c; border-radius: 16px; padding: 10px 14px; }
+.ctrl .qbox { margin: 0; font-size: 21px; }
+.grp.todo { outline: 3px dashed #ffd54a; animation: nudge 1.4s ease-in-out infinite; }
+.big.pulse { animation: nudgeBtn 1.2s ease-in-out infinite; }
+.pickme .card { animation: nudgeBtn 1.2s ease-in-out infinite; border-color: #ffd54a; }
+@keyframes nudge { 50% { outline-color: #ffd54a44; } }
+@keyframes nudgeBtn { 50% { transform: scale(1.04); } }
+.boardRow { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.vs { font-weight: 800; color: #ffe08a; padding: 0 4px; }
+.card.ghost { border: 4px dashed #ffb829; background: #fffbe9; display: block; box-shadow: none; }
+.card.ghost .res { background: #eee; color: #777; }
+
+/* 움직임 줄이기 설정을 켠 기기에서는 흔들림·깜박임을 끈다 */
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+
+/* PICO가 조용할 때는 말풍선 자리가 카드를 가리지 않게 한다 */
+#talk.empty { position: static; background: none; }

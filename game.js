@@ -248,6 +248,8 @@ function ask(text) {
   stage.classList.remove('wait'); talk.classList.remove('empty');
   tt.textContent = text; mood('thinking'); hop();
   tb.innerHTML = '<button data-act="replay">🔊 다시 듣기</button>';
+  var ch = stage.querySelector('.choices.q');
+  if (ch && !stage.querySelector('.qbox')) { var q = document.createElement('p'); q.className = 'qbox'; q.textContent = text; ch.parentNode.insertBefore(q, ch); }
   speak(text);
 }
 function quiet() { mood('normal'); hush(); stage.classList.remove('wait'); talk.classList.add('empty'); tt.textContent = ''; tb.innerHTML = ''; }
@@ -268,14 +270,18 @@ function bench(sel, ore, st, label) {
     '<div class="plate p-' + (sel.b || 'x') + '">' + (sel.b === 'H' ? '🔥 온도 높음' : sel.b === 'L' ? '❄️ 온도 낮음' : '온도') + '</div>' +
     '<div class="resTag">' + (st === 'lit' ? '✨ 빛나요!' : st === 'dark' ? '안 빛나요' : st === 'run' ? '두근두근…' : '') + '</div></div>';
 }
+function stepsBar(items, cur, goal) {   // 지금 무엇을 할 차례인지 보여 준다 (방법만 알려 주고 답은 알려 주지 않는다)
+  return '<div class="guide">' + (goal ? '<div class="goal">🎯 ' + goal + '</div>' : '') + '<div class="stepsBar">' + items.map(function (t, i) {
+    return '<span class="stp' + (i === cur ? ' cur' : i < cur ? ' past' : '') + '">' + '①②③④'.charAt(i) + ' ' + t + '</span>'; }).join('<i>›</i>') + '</div></div>';
+}
 function ctrl(sel, dom, runLabel) {
   function grp(k) {
-    return '<div class="grp"><span>' + dom[k].name + '</span><div>' + dom[k].order.map(function (v) {
+    return '<div class="grp' + (sel[k] ? '' : ' todo') + '"><span>' + dom[k].name + '</span><div>' + dom[k].order.map(function (v) {
       return '<button class="opt v-' + v + (sel[k] === v ? ' sel' : '') + '" data-act="set" data-k="' + k + '" data-v="' + v + '">' + dom[k].vals[v] + '</button>';
     }).join('') + '</div></div>';
   }
   return '<div class="ctrl">' + grp('a') + grp('b') +
-    (runLabel ? '<button class="big" data-act="run"' + (sel.a && sel.b ? '' : ' disabled') + '>' + runLabel + '</button>' : '') + '</div>';
+    (runLabel ? '<button class="big' + (sel.a && sel.b ? ' pulse' : '') + '" data-act="run"' + (sel.a && sel.b ? '' : ' disabled') + '>' + runLabel + '</button>' : '') + '</div>';
 }
 function cardHTML(c, dom, i, o) {
   o = o || {};
@@ -331,7 +337,7 @@ steps.pro2 = function () {
 steps.pro3 = function () {
   where('프롤로그');
   var opts = [['handle', '손잡이를 내려서'], ['switch', '스위치를 오른쪽으로 해서'], ['both', '둘 다 바꿔야 해서'], ['unknown', '아직 알 수 없어']];
-  setStage(doorView('<div class="choices">' + opts.map(function (o) {
+  setStage(doorView('<div class="choices q">' + opts.map(function (o) {
     return '<button class="choice" data-act="ans" data-v="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>'), {
     ans: function (el) {
       if (!S.run.log.prologue.firstCauseAnswer) S.run.log.prologue.firstCauseAnswer = { value: el.dataset.v, text: el.textContent, at: now() };
@@ -345,7 +351,7 @@ steps.pro4 = function () {
   where('프롤로그');
   var sel = { a: null, b: null };
   function draw() {
-    setStage(doorView('<div class="panel" style="max-width:520px;margin:12px auto">' + ctrl(sel, DOOR, '이렇게 해 볼래') + '</div>'), {
+    setStage(doorView('<p class="qbox">다음엔 어떻게 해 볼까? 손잡이와 스위치를 하나씩 골라요.</p><div class="panel" style="max-width:520px;margin:12px auto">' + ctrl(sel, DOOR, '이렇게 해 볼래') + '</div>'), {
       set: function (el) { sel[el.dataset.k] = el.dataset.v; draw(); },
       run: function () {
         var rec = { handle: DOOR.a.vals[sel.a], switch: DOOR.b.vals[sel.b],
@@ -366,7 +372,8 @@ function freeLab(o) {
   // o: {key, ore, mission(log 또는 null), feedback(bool), nextLabel, onNext, prompt, extraTop}
   var cards = S.run.cards[o.key], sel = { a: null, b: null }, st = 'idle', picked = [], busy = false, modal = '';
   function draw() {
-    setStage((o.extraTop || '') + '<div class="lab">' + bench(sel, o.ore, st) + ctrl(sel, LAB, '실험하기') +
+    var cur = st === 'lit' || st === 'dark' ? 3 : !sel.a ? 0 : !sel.b ? 1 : 2;
+    setStage((o.extraTop || '') + stepsBar(['조명 고르기', '온도 고르기', '실험하기 누르기', cards.length >= 2 ? '카드 두 장 눌러 비교하기' : '또 해 보기'], cur, o.goal) + '<div class="lab">' + bench(sel, o.ore, st) + ctrl(sel, LAB, '실험하기') +
       '<div class="cardsWrap panel tappable"><div class="cardsHead"><h3>실험 카드 — 두 장을 누르면 나란히 볼 수 있어요</h3>' +
       (o.nextLabel ? '<button class="nextBtn" data-act="nextStep">' + o.nextLabel + '</button>' : '') + '</div>' +
       (cards.length ? cardsHTML(cards, LAB, function (c, i) { return { cls: picked.indexOf(i) >= 0 ? 'pick' : '' }; }) : '<p class="note">아직 카드가 없어요.</p>') + '</div></div>' +
@@ -448,20 +455,25 @@ function runTask(mkey, idx, done) {
   function finish() { R.done = true; R.doneAt = now(); ev('task.done', { task: T.id }); done(); }
 
   function draw() {
-    var boardHTML = '<div class="panel' + (ph === 'base' ? ' tappable' : '') + '"><h3>📒 PICO의 수첩</h3>' +
+    var designing = ph === 'base' || ph === 'set' || ph === 'predict' || (ph === 'show' && !newCard);
+    var bar = designing ? stepsBar(['비교할 카드 한 장 고르기', '새 실험 정하기', '빛날지 맞혀 보기', '결과 보기'], ph === 'base' ? 0 : ph === 'set' ? 1 : ph === 'predict' ? 2 : 3) : '';
+    var preview = (ph === 'set' || ph === 'predict') ? '<div class="card ghost"><span class="cn">새 실험</span>' +
+      '<span class="row">' + (sel.a ? '<i class="dot ' + sel.a + '"></i>' : '') + '조명 <b>' + (sel.a ? LAB.a.vals[sel.a] : '?') + '</b></span>' +
+      '<span class="row">온도 <b>' + (sel.b ? LAB.b.vals[sel.b] : '?') + '</b></span><span class="res">?</span></div>' : '';
+    var boardHTML = bar + '<div class="panel' + (ph === 'base' ? ' tappable pickme' : '') + '"><h3>📒 PICO의 수첩' + (ph === 'base' ? ' — 카드 한 장을 눌러요' : '') + '</h3><div class="boardRow">' +
       cardsHTML(board, LAB, function (c, i) {
         return { act: ph === 'base' ? 'base' : 'none', cls: (base === i ? 'base' : '') + (c === newCard ? ' new' : ''), hl: hl, tag: c === newCard ? '새 실험' : null };
-      }) + '</div>';
+      }) + (preview ? '<span class="vs">비교</span>' + preview : '') + '</div></div>';
     var body = '';
-    if (ph === 'judge') body = '<div class="choices">' +
+    if (ph === 'judge') body = '<div class="choices q">' +
       '<button class="choice" data-act="judge" data-v="enough">이 카드로 알 수 있어</button>' +
       '<button class="choice" data-act="judge" data-v="need">아직 몰라요. 실험이 더 필요해</button></div>';
-    else if (ph === 'cause') body = '<div class="choices">' +
+    else if (ph === 'cause') body = '<div class="choices q">' +
       '<button class="choice" data-act="cause" data-v="a">조명 때문이야</button>' +
       '<button class="choice" data-act="cause" data-v="b">온도 때문이야</button></div>';
     else if (ph === 'set') body = '<div class="lab" style="margin-top:12px">' + bench(sel, T.ore, 'idle') + ctrl(sel, LAB, '정했어!') + '</div>';
     else if (ph === 'predict') body = '<div class="lab" style="margin-top:12px">' + bench(sel, T.ore, 'idle') +
-      '<div class="ctrl"><button class="big" data-act="pred" data-v="yes">✨ 빛날 거야</button><button class="big alt" data-act="pred" data-v="no">안 빛날 거야</button></div></div>';
+      '<div class="ctrl"><p class="qbox">새 실험을 하면 광석이 빛날까?</p><button class="big" data-act="pred" data-v="yes">✨ 빛날 거야</button><button class="big alt" data-act="pred" data-v="no">안 빛날 거야</button></div></div>';
     else if (ph === 'show') body = '<div class="lab" style="margin-top:12px">' + bench(sel, T.ore, st) + '<div></div></div>';
     setStage(boardHTML + body, handlers);
   }
@@ -503,7 +515,7 @@ function runTask(mkey, idx, done) {
     else { hint(3, '직접 설명'); hl = T.cause; draw(); say(['다른 게 하나뿐이면, 그것 때문이라고 말할 수 있어.', T.teach, T.scope], finish); }
   }
   function toJudge() { ph = 'judge'; draw(); ask(T.q); }
-  function toBase() { ph = 'base'; base = null; newCard = null; sel = { a: null, b: null }; pred = null; st = 'idle'; draw(); ask('어느 카드와 비교할까? 수첩에서 기준 카드를 한 장 골라 줘.'); }
+  function toBase() { ph = 'base'; base = null; newCard = null; sel = { a: null, b: null }; pred = null; st = 'idle'; draw(); ask('새 실험을 하나 해 보자. 먼저, 어느 카드와 비교할지 수첩에서 한 장을 눌러 줘.'); }
 
   function explain(b, n, d) {
     var name = LAB[d[0]].name;
@@ -559,7 +571,8 @@ function runTask(mkey, idx, done) {
 function engine(mkey, ore, promptText, okLines, done) {
   var M = S.run.log[mkey], sel = { a: null, b: null }, st = 'idle', busy = false;
   function draw() {
-    setStage('<div class="lab">' + bench(sel, ore, st, '엔진') + ctrl(sel, LAB, '엔진 켜기') + '</div>', {
+    setStage(stepsBar(['조명 고르기', '온도 고르기', '엔진 켜기 누르기'], !sel.a ? 0 : !sel.b ? 1 : 2, '목표: 광석이 빛나게 해서 엔진 켜기') +
+      '<div class="lab">' + bench(sel, ore, st, '엔진') + ctrl(sel, LAB, '엔진 켜기') + '</div>', {
       set: function (el) { if (busy) return; sel[el.dataset.k] = el.dataset.v; st = 'idle'; draw(); },
       run: function () {
         if (busy || !sel.a || !sel.b) return; busy = true; st = 'run'; draw(); quiet();
@@ -611,7 +624,7 @@ steps.m1b = function () {
   where('미션 1 · 주 에너지 광석');
   var cards = S.run.cards.m1;
   if (cards.length < 2) { cards.length = 0; cards.push(mk('A', 'R', 'L'), mk('A', 'B', 'H')); }
-  setStage('<div class="panel"><h3>실험 카드</h3>' + cardsHTML(cards, LAB, function () { return { act: 'none' }; }) + '</div><div class="choices">' +
+  setStage('<div class="panel"><h3>실험 카드</h3>' + cardsHTML(cards, LAB, function () { return { act: 'none' }; }) + '</div><div class="choices q">' +
     '<button class="choice" data-act="ans" data-v="go">좋아, 켜 보자!</button><button class="choice" data-act="ans" data-v="wait">잠깐, 아직 몰라</button></div>', {
     ans: function (el) {
       var v = el.dataset.v;
@@ -636,13 +649,13 @@ steps.m1b = function () {
 };
 steps.m1c = function () {
   where('미션 1 · 자유 실험');
-  freeLab({ key: 'm1', ore: 'A', mission: S.run.log.m1, feedback: true, nextLabel: '실험 끝! PICO 부르기 ▶',
+  freeLab({ key: 'm1', ore: 'A', mission: S.run.log.m1, feedback: true, goal: '목표: 광석이 무엇 때문에 빛나는지 알아내기', nextLabel: '실험 끝! PICO 부르기 ▶',
     prompt: '조명과 온도를 골라서 마음껏 실험해 봐. 다 되면 나를 불러 줘!',
     onNext: function () { goStep('m1d'); } });
 };
 steps.m1d = function () {
   where('미션 1 · 주 에너지 광석');
-  setStage('<div class="panel"><h3>내 실험 카드</h3>' + cardsHTML(S.run.cards.m1, LAB, function () { return { act: 'none' }; }) + '</div><div class="choices">' +
+  setStage('<div class="panel"><h3>내 실험 카드</h3>' + cardsHTML(S.run.cards.m1, LAB, function () { return { act: 'none' }; }) + '</div><div class="choices q">' +
     '<button class="choice" data-act="ans">조명 때문인 것 같아</button><button class="choice" data-act="ans">온도 때문인 것 같아</button><button class="choice" data-act="ans">아직 모르겠어</button></div>', {
     ans: function (el) {
       if (!S.run.log.m1.beliefAnswer) S.run.log.m1.beliefAnswer = { answer: el.textContent, at: now() };
@@ -679,7 +692,7 @@ steps.m2c = function () {
   where('미션 2 · 자유 실험');
   var cards = S.run.cards.m2;
   if (cards.length < 2) { cards.length = 0; cards.push(mk('B', 'R', 'H'), mk('B', 'B', 'L')); }
-  freeLab({ key: 'm2', ore: 'B', mission: S.run.log.m2, feedback: false, nextLabel: '실험 끝! PICO 부르기 ▶',
+  freeLab({ key: 'm2', ore: 'B', mission: S.run.log.m2, feedback: false, goal: '목표: 새 광석이 무엇 때문에 빛나는지 알아내기', nextLabel: '실험 끝! PICO 부르기 ▶',
     prompt: '더 해 보고 싶은 실험이 있으면 마음껏 해 봐. 다 되면 나를 불러 줘!',
     onNext: function () { goStep('m2t2'); } });
 };
@@ -728,7 +741,7 @@ steps.free = function () {
   where('자유 연구실');
   var ore = 'A';
   function open() {
-    freeLab({ key: 'free' + ore, ore: ore, mission: null, feedback: false, nextLabel: '📒 연구 노트 보기',
+    freeLab({ key: 'free' + ore, ore: ore, mission: null, feedback: false, goal: '마음껏 실험해 보기', nextLabel: '📒 연구 노트 보기',
       extraTop: '<div class="choices" style="margin-top:0"><button class="choice" data-act="ore" data-v="A"' + (ore === 'A' ? ' disabled' : '') + '>주 에너지 광석</button><button class="choice" data-act="ore" data-v="B"' + (ore === 'B' ? ' disabled' : '') + '>예비 에너지 광석</button></div>',
       handlers: { ore: function (el) { ore = el.dataset.v; open(); } },
       onNext: function () { goStep('end2'); } });
