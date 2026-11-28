@@ -79,30 +79,51 @@ if (!S) { S = { v: 2, history: [], sound: true }; S.run = newRun(); }
 if (S.run.ores[0].recharges === undefined) { S.history.push(S.run); S.run = newRun(); }   // 예전 형식의 진행 기록은 보관하고 새로 시작한다
 function save() { S.run.lastAt = now(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
 
-/* ───────── 효과음 ───────── */
+/* ───────── 효과음 (파일 없이 브라우저에서 바로 만든다. 소리를 못 내는 기기에서는 조용히 넘어간다) ───────── */
 var actx = null;
-function tone(freqs, dur, type) {
-  if (!S.sound) return;
+function audio() {
+  if (!S.sound) return null;
   try {
-    var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null;
     actx = actx || new AC();
-    var t = actx.currentTime;
-    freqs.forEach(function (f, i) {
-      var o = actx.createOscillator(), g = actx.createGain();
-      o.type = type || 'sine'; o.frequency.value = f;
-      g.gain.setValueAtTime(0.0001, t + i * dur);
-      g.gain.exponentialRampToValueAtTime(0.12, t + i * dur + 0.02);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + (i + 1) * dur);
-      o.connect(g); g.connect(actx.destination);
-      o.start(t + i * dur); o.stop(t + (i + 1) * dur + 0.02);
+    if (actx.state === 'suspended' && actx.resume) actx.resume();   // 아이패드·사파리는 누른 뒤에야 소리가 켜진다
+    return actx;
+  } catch (e) { return null; }
+}
+// notes: [주파수, 시작(초), 길이(초), 끝 주파수(미끄러짐, 선택)]
+function play(notes, type, vol) {
+  var ac = audio(); if (!ac) return;
+  try {
+    var t0 = ac.currentTime + 0.01;
+    notes.forEach(function (n) {
+      var o = ac.createOscillator(), g = ac.createGain(), st = t0 + n[1], en = st + n[2];
+      o.type = type || 'sine';
+      o.frequency.setValueAtTime(n[0], st);
+      if (n[3]) o.frequency.exponentialRampToValueAtTime(n[3], en);
+      g.gain.setValueAtTime(0.0001, st);
+      g.gain.exponentialRampToValueAtTime(vol || 0.2, st + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001, en);
+      o.connect(g); g.connect(ac.destination);
+      o.start(st); o.stop(en + 0.03);
     });
   } catch (e) {}
 }
 var sfx = {
-  tap: function () { tone([520], 0.06, 'triangle'); },
-  glow: function () { tone([523, 659, 784, 1047], 0.12); },
-  dud: function () { tone([180, 140], 0.16, 'sawtooth'); },
-  win: function () { tone([659, 784, 988, 1319, 1568], 0.12, 'triangle'); }
+  tap:    function () { play([[660, 0, 0.07]], 'triangle', 0.14); },                                            // 버튼
+  pick:   function () { play([[520, 0, 0.06], [780, 0.05, 0.08]], 'triangle', 0.16); },                         // 조건 고르기
+  charge: function () { play([[180, 0, 0.6, 720]], 'sawtooth', 0.07); },                                        // 실험 중 (올라가는 소리)
+  glow:   function () { play([[523, 0, 0.14], [659, 0.1, 0.14], [784, 0.2, 0.14], [1047, 0.3, 0.4]], 'sine', 0.22); },   // 빛남
+  dud:    function () { play([[220, 0, 0.22, 110]], 'triangle', 0.22); },                                       // 안 빛남
+  empty:  function () { play([[330, 0, 0.12], [247, 0.12, 0.12], [165, 0.24, 0.25]], 'square', 0.08); },        // 에너지 끝
+  refill: function () { play([[262, 0, 0.08], [330, 0.07, 0.08], [392, 0.14, 0.08], [523, 0.21, 0.08], [659, 0.28, 0.18]], 'square', 0.08); },   // 충전
+  hint:   function () { play([[988, 0, 0.1], [1319, 0.09, 0.25]], 'sine', 0.18); },                             // 힌트
+  submit: function () { play([[392, 0, 0.1], [392, 0.14, 0.1], [523, 0.28, 0.2]], 'triangle', 0.18); },         // 법칙 제출
+  ok:     function () { play([[880, 0, 0.09], [1175, 0.08, 0.14]], 'sine', 0.2); },                             // 검증 맞음
+  bad:    function () { play([[196, 0, 0.3, 98]], 'sawtooth', 0.12); },                                         // 검증 틀림 (반례)
+  lose:   function () { play([[392, 0, 0.16], [330, 0.16, 0.16], [262, 0.32, 0.35]], 'triangle', 0.2); },       // 법칙 오류·증거 부족
+  win:    function () { play([[523, 0, 0.12], [659, 0.12, 0.12], [784, 0.24, 0.12], [1047, 0.36, 0.2], [784, 0.56, 0.1], [1047, 0.66, 0.5]], 'triangle', 0.22);
+                        play([[262, 0, 0.36], [392, 0.36, 0.3], [523, 0.66, 0.5]], 'sine', 0.14); },            // 연구 성공
+  finale: function () { play([[523, 0, 0.15], [659, 0.15, 0.15], [784, 0.3, 0.15], [1047, 0.45, 0.15], [1319, 0.6, 0.15], [1568, 0.75, 0.6]], 'triangle', 0.22); }
 };
 
 /* ───────── 이미지 에셋 (없으면 CSS·SVG 그림을 그대로 쓴다) ───────── */
@@ -128,13 +149,14 @@ function loadArt(done) {
 /* ───────── 화면 ───────── */
 var stage = $('#stage'), modal = $('#modal');
 var H = {}, G = {};
+var QUIET = { set: 1, run: 1, refill: 1, hint: 1, lsubmit: 1, lc: 1, lv: 1 };
 document.addEventListener('click', function (e) {
   var el = e.target.closest ? e.target.closest('[data-act]') : null;
   if (!el || el.disabled) return;
   var f = H[el.dataset.act] || G[el.dataset.act];
-  if (f) { sfx.tap(); f(el); }
+  if (f) { if (!QUIET[el.dataset.act]) sfx.tap(); f(el); }
 });
-G.sound = function () { S.sound = !S.sound; sndIcon(); save(); };
+G.sound = function () { S.sound = !S.sound; sndIcon(); save(); if (S.sound) sfx.pick(); };
 function sndIcon() { $('#snd').classList.toggle('off', !S.sound); $('#snd').textContent = S.sound ? '🔊' : '🔇'; }
 
 var ORE_SVG = '<svg viewBox="0 0 130 120"><polygon points="65,4 104,34 120,84 84,116 40,116 10,80 26,32" fill="currentColor"/>' +
@@ -197,12 +219,12 @@ function drawLab() {
 }
 
 var labHandlers = {
-  set: function (el) { if (ui.busy) return; ui.sel[el.dataset.k] = +el.dataset.v; ui.st = 'idle'; drawLab(); },
+  set: function (el) { if (ui.busy) return; sfx.pick(); ui.sel[el.dataset.k] = +el.dataset.v; ui.st = 'idle'; drawLab(); },
   run: function () {
     var c = cur(), ore = c.ore, L = c.log;
     if (ui.busy || L.energy <= 0 || L.found) return;
     if (!ore.conds.every(function (k) { return ui.sel[k] != null; })) return;
-    ui.busy = true; ui.st = 'run'; ui.hlRows = []; ui.suggest = null; ui.hintMsg = ''; drawLab();
+    ui.busy = true; ui.st = 'run'; ui.hlRows = []; ui.suggest = null; ui.hintMsg = ''; sfx.charge(); drawLab();
     setTimeout(function () {
       var vals = {}; ore.conds.forEach(function (k) { vals[k] = ui.sel[k]; });
       var r = glows(ore, vals);
@@ -219,16 +241,17 @@ var labHandlers = {
       if (L.energy === 0) L.energyDepletions++;
       save();
       ui.busy = false; ui.st = r ? 'lit' : 'dark'; (r ? sfx.glow : sfx.dud)(); drawLab();
+      if (L.energy === 0) setTimeout(sfx.empty, ms(650));
     }, ms(700));
   },
   refill: function () {   // 충전해도 지금까지의 실험 기록은 그대로 둔다
-    var c = cur(); c.log.energy = maxEnergy(S.run.oreIdx); c.log.recharges++; save();
+    var c = cur(); c.log.energy = maxEnergy(S.run.oreIdx); c.log.recharges++; save(); sfx.refill();
     ui.st = 'idle'; drawLab();
   },
   hint: function () {
     var c = cur(), ore = c.ore, L = c.log;
     L.hintLevel = Math.min(3, L.hintLevel + 1);
-    L.hints.push({ level: L.hintLevel, at: now() }); save();
+    L.hints.push({ level: L.hintLevel, at: now() }); save(); sfx.hint();
     ui.hlRows = []; ui.suggest = null;
     if (L.hintLevel === 1) {   // 1단계: 조건 하나만 다른 두 줄 강조
       var pair = null;
@@ -244,7 +267,7 @@ var labHandlers = {
   },
   law: function () { openLaw(); },
   next: function () {
-    if (S.run.oreIdx < ORES.length - 1) S.run.oreIdx++; else S.run.finished = true;
+    if (S.run.oreIdx < ORES.length - 1) S.run.oreIdx++; else { S.run.finished = true; sfx.finale(); }
     save(); resetUi(); drawLab();
   }
 };
@@ -271,8 +294,8 @@ function openLaw() {
       '<div class="blocks">' + (pick.cond ? [0, 1].map(function (v) { return '<button class="opt ' + CONDS[pick.cond].cls[v] + (pick.val === v ? ' sel' : '') + '" data-act="lv" data-v="' + v + '">' + CONDS[pick.cond].vals[v] + '</button>'; }).join('') : '') + '</div>' +
       '<div class="actions"><button class="big alt" data-act="lclose">닫기</button><button class="big law" data-act="lsubmit"' + (pick.cond && pick.val != null ? '' : ' disabled') + '>제출' + (failCost() ? '<small>실패하면 ⚡-' + failCost() + '</small>' : '') + '</button></div></div>';
   }
-  H = { lc: function (el) { pick.cond = el.dataset.k; pick.val = null; draw(); },
-        lv: function (el) { pick.val = +el.dataset.v; draw(); },
+  H = { lc: function (el) { sfx.pick(); pick.cond = el.dataset.k; pick.val = null; draw(); },
+        lv: function (el) { sfx.pick(); pick.val = +el.dataset.v; draw(); },
         lclose: function () { closeModal(); },
         lsubmit: function () { submitLaw({ cond: pick.cond, val: pick.val }); } };
   draw();
@@ -330,14 +353,14 @@ function submitLaw(law) {
         '<div class="actions"><button class="big" data-act="vclose">' + (success ? '좋아!' : '실험 더 하기') + '</button></div>' : '') + '</div>';
   }
   H = { vclose: function () { resetUi(); if (success) ui.st = 'lit'; closeModal(); } };
-  draw();
-  if (!tests.length) { sfx.dud(); return; }
+  sfx.submit(); draw();
+  if (!tests.length) { setTimeout(sfx.lose, ms(600)); return; }
   (function step() {
     setTimeout(function () {
       shown++; var t = tests[shown - 1];
-      (t.predicted === t.actual ? sfx.tap : sfx.dud)(); draw();
-      if (shown < tests.length) step(); else if (success) sfx.win();
-    }, ms(800));
+      (t.predicted === t.actual ? sfx.ok : sfx.bad)(); draw();
+      if (shown < tests.length) step(); else setTimeout(success ? sfx.win : sfx.lose, ms(450));
+    }, ms(900));
   })();
 }
 
