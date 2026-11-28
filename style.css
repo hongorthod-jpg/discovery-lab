@@ -223,3 +223,17 @@ body.artBg .scene { min-height: 34vh; display: flex; align-items: flex-end; just
 
 /* PICO가 조용할 때는 말풍선 자리가 카드를 가리지 않게 한다 */
 #talk.empty { position: static; background: none; }
+
+/* ── 미션 1 학습 단계 ── */
+.solo { max-width: 480px; margin: 0 auto; }
+.pair.big2 { margin: 10px 0 4px; gap: 22px; }
+.pair.big2 .card { width: 210px; font-size: 22px; padding: 12px; cursor: default; }
+.pair.big2 .card .cn { font-size: 16px; }
+.card .row.same { background: #d6f5e3; outline: 2px solid #37c978; }
+.card .row.same::after { content: " ="; color: #1f9d58; font-weight: 800; }
+.card .row.hl::after { content: " ≠"; color: #b97c00; font-weight: 800; }
+.grp.locked { opacity: .75; }
+.grp.locked .opt:disabled { opacity: .55; }
+.grp.locked .opt.sel:disabled { opacity: 1; }
+.card.base::before { content: "시작"; }
+@media (max-width: 640px) { .pair.big2 .card { width: 150px; font-size: 18px; } }
