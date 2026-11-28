@@ -185,3 +185,9 @@ small { font-weight: 600; }
 .ore-ore4 { color: #ff7fb0; }
 
 .nw { white-space: nowrap; display: inline-block; }
+
+/* 생명(❤️)과 처음부터 버튼 */
+#restart { font-size: 16px !important; font-weight: 800; color: #cfe0ff; background: #ffffff1c !important; padding: 8px 14px !important; border-radius: 14px; }
+.side .energy { font-size: 28px; letter-spacing: 6px; }
+#tools { display: flex; align-items: center; gap: 4px; }
+@media (max-width: 680px) { #brand { display: none; } }

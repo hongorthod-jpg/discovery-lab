@@ -17,6 +17,7 @@ async function experiment(page, vals) {
 }
 async function fillLaw(page, law) { for (const k of Object.keys(law)) await tap(page, `#modal [data-act=lv][data-k=${k}][data-v="${law[k] === -1 ? 'x' : law[k]}"]`); }
 async function submit(page, law) {
+  if (await page.$('#stage [data-act=refill]')) await page.click('#stage [data-act=refill]');   // 생명이 0이면 다시 채운다
   await tap(page, '#stage [data-act=law]'); await fillLaw(page, law);
   await tap(page, '#modal [data-act=lsubmit]'); await tap(page, '#modal [data-act=vclose]');
   const s = await st(page), L = s.ores[s.idx]; return L.submissions[L.submissions.length - 1].outcome;
@@ -24,7 +25,7 @@ async function submit(page, law) {
 const info = (page) => page.evaluate(() => { const s = DL.state().run, o = DL.ORES[s.oreIdx], L = s.ores[s.oreIdx];
   return { conds: o.conds, energy: L.energy, combos: DL.combos(o), cons: DL.consistentLaws(o, L.records), records: L.records, all: DL.allLaws(o) }; });
 const next = (page) => tap(page, '#stage [data-act=next]');
-const refillIfEmpty = async (page) => { if ((await info(page)).energy === 0) await tap(page, '#stage [data-act=refill]'); };
+const refillIfEmpty = async () => {};   // 실험은 생명을 쓰지 않는다
 const untried = (i) => i.combos.filter(c => !i.records.some(r => Object.keys(c).every(k => r.vals[k] === c[k])));
 const doExp = async (page, c) => { await refillIfEmpty(page); await experiment(page, c); };
 
@@ -82,7 +83,7 @@ const L3 = (l, t, w) => ({ light: l, temp: t, wind: w });
   ok(rules.map(r => r.need).join(' | ') === 'temp=1 | light=1 | wind=1 | light=0&wind=1', '숨은 법칙: 높은 온도 / 파란빛 / 강한 바람 / 빨간빛+강한 바람');
   ok(rules.map(r => r.lit).join() === '2,4,4,2', '빛나는 조합 수가 법칙과 맞음 (2, 4, 4, 2)');
   ok(rules.map(r => r.cand).join() === '4,26,26,26' && rules[0].single && !rules[1].single, '법칙 후보: 광석 1은 4개(딱 한 가지), 광석 2~4는 26개(조건 1~3개의 동시 충족)');
-  ok(rules.map(r => r.energy).join() === '3,8,8,8', '에너지: 3, 8, 8, 8');
+  ok(rules.map(r => r.energy).join() === '3,3,3,3', '생명: 광석마다 3');
   const leak = await page.evaluate(() => { let bad = 0; for (let t = 0; t < 120; t++) DL.ORES.forEach(o => { const cs = DL.combos(o);
     const recs = cs.filter(() => Math.random() < 0.5).map(v => ({ vals: v, r: DL.glows(o, v) }));
     DL.allLaws(o).forEach(law => { const right = DL.lawEq(o, law, o.law), ts = DL.pickTests(o, recs, law), pass = ts.every(x => x.predicted === x.actual);
@@ -109,29 +110,29 @@ const L3 = (l, t, w) => ({ light: l, temp: t, wind: w });
     ok(s.finished && s.ores.every(o => o.found), '광석 4개 모두 끝까지 진행');
     const rep = res[name + 'Rep'] = await report(page);
     ok(rep.blocked, '덧셈을 틀리면 보호자 화면이 열리지 않음');
-    console.log('     ' + s.ores.map((o, i) => `광석${i + 1}: 실험 ${o.experiments.length}, 제출 ${o.submissions.length}회 [${o.submissions.slice(0, 3).map(x => x.outcome).join(' → ')}${o.submissions.length > 3 ? ' → … → ' + o.submissions[o.submissions.length - 1].outcome : ''}], 충전 ${o.recharges}, 힌트 없이 첫 제출 성공 ${o.firstSubmitSuccessNoHint}`).join('\n     '));
+    console.log('     ' + s.ores.map((o, i) => `광석${i + 1}: 실험 ${o.experiments.length}, 제출 ${o.submissions.length}회 [${o.submissions.slice(0, 3).map(x => x.outcome).join(' → ')}${o.submissions.length > 3 ? ' → … → ' + o.submissions[o.submissions.length - 1].outcome : ''}], 생명 다시 채움 ${o.recharges}, 힌트 없이 첫 제출 성공 ${o.firstSubmitSuccessNoHint}`).join('\n     '));
     if (shots) await page.screenshot({ path: `${shots}/report-${name}.png`, fullPage: true });
   }
   console.log('기록');
   const A = res.all.ores, O = res.one.ores, Gs = res.guess.ores;
-  ok(A.every(o => o.submissions.length === 1 && o.submissions[0].outcome === '연구 성공'), '전부 눌러 보는 아이: 모든 조합을 해 보면 반드시 법칙이 확정됨');
+  ok(A.every(o => o.submissions.length === 1 && o.submissions[0].outcome === '연구 성공' && o.energy === 3 && o.recharges === 0), '전부 눌러 보는 아이: 실험을 아무리 해도 생명은 줄지 않고, 모든 조합을 해 보면 법칙이 확정됨');
   ok(O.every(o => o.firstSubmitSuccessNoHint === true && o.submissions.length === 1), '하나씩 바꾸는 아이: 힌트 없이 첫 제출에 연구 성공 (광석 4의 두 조건도 발견)');
   ok(O.every((o, i) => o.experiments.length < A[i].experiments.length || i === 0) && O.slice(1).every(o => o.experiments.length <= 8), '하나씩 바꾸는 아이가 더 적은 실험으로 끝냄 (' + O.map(o => o.experiments.length).join(', ') + ' vs ' + A.map(o => o.experiments.length).join(', ') + ')');
   ok(O[3].law.light === 0 && O[3].law.wind === 1 && O[3].law.temp === -1 && O[3].submissions[0].conditionsInLaw === 2, '광석 4: "조명 빨강 + 바람 강함, 온도는 상관없음"으로 발견');
   ok(O[1].experiments.some(e => e.oneStepFromGlow) && O[1].experiments[0].candidatesBefore === 26 && O[1].experiments[O[1].experiments.length - 1].candidatesAfter === 1, '실험마다 후보 수(26 → … → 1)와 "빛난 실험에서 하나만 바꿈"이 기록됨');
   ok(Gs.every(o => o.submissions[0].outcome !== '연구 성공' && o.submissions[0].recordsAtSubmit === 0 && o.firstSubmitSuccessNoHint === false && o.submissions.length >= 2), '찍는 아이: 실험 없이 낸 첫 제출은 한 번도 성공하지 않음');
-  ok(/법칙 오류/.test(res.guessRep.text) && /연구 성공/.test(res.oneRep.text) && /충전 횟수만으로/.test(res.allRep.text), '보호자 화면에 결과 구분과 "충전 횟수만으로 판단하지 마세요"가 표시됨');
+  ok(/법칙 오류/.test(res.guessRep.text) && /연구 성공/.test(res.oneRep.text) && /생명은 제출이 틀렸을 때만/.test(res.allRep.text), '보호자 화면에 결과 구분과 생명 규칙이 표시됨');
 
   console.log('제출의 책임');
   page = await fresh(); await goOre(page, 2);                                  // 광석 3: 바람이 강함일 때
   await experiment(page, L3(0, 1, 1)); await experiment(page, L3(1, 1, 1));    // 빛남 두 줄: 조명만 바꿔 봄
   await tap(page, '#stage [data-act=law]');
-  ok(/실패하면 ⚡-2/.test(await page.innerText('#modal [data-act=lsubmit]')), '제출 전에 "실패하면 ⚡-2"를 알려 줌');
+  ok(/틀리면 ❤️-1/.test(await page.innerText('#modal [data-act=lsubmit]')), '제출 전에 "틀리면 ❤️-1"을 알려 줌');
   await fillLaw(page, { light: -1, temp: -1, wind: 1 }); await tap(page, '#modal [data-act=lsubmit]'); await page.waitForSelector('#modal [data-act=vclose]');
   ok(/증거 부족/.test(await page.innerText('#modal')) && /아직 3개/.test(await page.innerText('#modal')) && (await page.$$('#modal .tests li')).length === 0, '정답이어도 온도가 상관없는지 확인하지 않았으면 "증거 부족" (남은 후보 3개, 새 정보는 주지 않음)');
   await tap(page, '#modal [data-act=vclose]');
   let s2 = (await st(page)).ores[2];
-  ok(!s2.found && s2.energy === 4 && s2.submissions[0].energyLost === 2 && s2.records.length === 2, '실패하면 에너지 2 차감, 기록은 그대로');
+  ok(!s2.found && s2.energy === 2 && s2.submissions[0].energyLost === 1 && s2.records.length === 2, '제출이 틀리면 생명 1 차감, 기록은 그대로');
   ok(await page.$eval('#stage [data-act=law]', e => e.disabled), '실패한 뒤에는 "법칙 제출"이 잠김');
   await experiment(page, L3(0, 1, 1));
   ok(await page.$eval('#stage [data-act=law]', e => e.disabled), '이미 한 실험을 반복해서는 잠금이 풀리지 않음');
@@ -146,19 +147,31 @@ const L3 = (l, t, w) => ({ light: l, temp: t, wind: w });
   await experiment(page, L3(0, 0, 1)); await experiment(page, L3(1, 0, 1)); await experiment(page, L3(0, 1, 1)); await experiment(page, L3(0, 0, 0));
   ok(await submit(page, { light: -1, temp: -1, wind: 1 }) === '법칙 오류', '광석 4에서 조건 하나만 내면 "법칙 오류" (반례가 나옴)');
   ok((await st(page)).ores[3].records.some(r => r.verify) || true, '반례는 기록에 남음');
-  for (let k = 0; k < 4; k++) { const u = untried(await info(page)); if (!u.length || (await info(page)).energy === 0) break; await experiment(page, u[0]); }
-  ok((await info(page)).energy === 0 && !(await page.$('#stage [data-act=run]')) && !!(await page.$('#stage [data-act=refill]')), '에너지를 다 쓰면 실험 대신 "에너지 충전"이 나옴');
-  ok(!(await page.$eval('#stage [data-act=law]', e => e.disabled)), '에너지가 0이어도 법칙 제출은 가능');
+  ok((await info(page)).energy === 2, '틀린 제출로 생명이 3 → 2');
+  { const u = untried(await info(page)); await experiment(page, u[0]); if (u[1]) await experiment(page, u[1]); }
+  ok((await info(page)).energy === 2 && !!(await page.$('#stage [data-act=run]:not([disabled])')), '실험은 생명을 쓰지 않음');
+  await submit(page, { light: -1, temp: -1, wind: 1 });
+  { const u = untried(await info(page)); if (u.length) await experiment(page, u[0]); }
+  await tap(page, '#stage [data-act=law]'); await fillLaw(page, { light: 1, temp: -1, wind: -1 }); await tap(page, '#modal [data-act=lsubmit]'); await tap(page, '#modal [data-act=vclose]');
+  ok((await info(page)).energy === 0 && !(await page.$('#stage [data-act=law]')) && !!(await page.$('#stage [data-act=refill]')), '생명이 0이 되면 제출 대신 "다시 채우기"가 나옴');
+  ok(!!(await page.$('#stage [data-act=run]')), '생명이 0이어도 실험은 계속할 수 있음');
   const recN = (await info(page)).records.length;
   await tap(page, '#stage [data-act=refill]');
-  ok((await info(page)).records.length === recN && (await info(page)).energy === 8, '에너지를 충전해도 실험 기록은 유지됨');
+  ok((await info(page)).records.length === recN && (await info(page)).energy === 3, '생명을 다시 채워도 실험 기록은 유지됨');
+  { const u = untried(await info(page)); if (u.length) await experiment(page, u[0]); }
   ok(await submit(page, { light: 0, temp: -1, wind: 1 }) === '연구 성공', '광석 4: 두 조건을 모두 골라야 "연구 성공"');
+  // 처음부터 버튼
+  await next(page); await page.click('#restart'); await tap(page, '#modal [data-act=rno]');
+  ok((await st(page)).finished === true, '"처음부터"를 눌러도 "아니"를 고르면 그대로');
+  await page.click('#restart'); await tap(page, '#modal [data-act=ryes]');
+  const rs = await page.evaluate(() => { const s = DL.state(); return { idx: s.run.oreIdx, fin: s.run.finished, exps: s.run.ores[0].experiments.length, hist: s.history.length }; });
+  ok(rs.idx === 0 && !rs.fin && rs.exps === 0 && rs.hist === 1 && (await page.innerText('#goal')).includes('미지의 광석 01'), '"처음부터": 광석 1로 돌아가고, 이전 기록은 보호자용으로 보관됨');
   // 에너지 설정
   const sum = await gate(page); await page.fill('#gateIn', String(sum)); await page.click('[data-act=gateOk]');
-  ok((await page.$$('.cfgE')).length === 4, '보호자 화면: 광석 4개의 에너지 설정');
+  ok((await page.$$('.cfgE')).length === 4, '보호자 화면: 광석 4개의 생명 설정');
   await page.fill('.cfgE >> nth=0', '4'); await page.fill('#cfgC', '3'); await page.click('[data-act=pcfg]'); await page.click('[data-act=pclose]');
   await page.reload(); await page.waitForSelector('#goal');
-  ok(await page.evaluate(() => DL.maxEnergy(0) === 4 && DL.failCost() === 3), '에너지 수치를 바꿀 수 있고 새로 고침 뒤에도 유지됨');
+  ok(await page.evaluate(() => DL.maxEnergy(0) === 4 && DL.failCost() === 3), '생명 수치를 바꿀 수 있고 새로 고침 뒤에도 유지됨');
 
   console.log('힌트 · 저장');
   page = await fresh();
@@ -172,7 +185,7 @@ const L3 = (l, t, w) => ({ light: l, temp: t, wind: w });
   ok((await page.$$('#stage .chip.hl, #stage .recs li .diff')).length === 0, '달라진 조건 자체는 강조하지 않음');
   await tap(page, '#stage [data-act=hint]');
   ok(/하나만 바꿔 보면 어떨까\?/.test(await page.innerText('.hintMsg')), '힌트 2단계: "하나만 바꿔 보면 어떨까?"');
-  await tap(page, '#stage [data-act=refill]'); await tap(page, '#stage [data-act=hint]');
+  await tap(page, '#stage [data-act=hint]');
   ok((await page.$$('#stage .opt.suggest')).length === 2, '힌트 3단계: 다음 실험 하나 추천');
   await page.reload(); await page.waitForSelector('#goal');
   let s0 = (await st(page)).ores[0];
