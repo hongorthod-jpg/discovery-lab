@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>DISCOVERY LAB — 외계 식물 연구소</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <header id="top">
+    <a id="wk" href="../week2/index.html">◀ 2주차</a>
+    <span id="brand">ALIEN GREENHOUSE</span>
+    <span id="tabs"></span>
+    <span id="tools">
+      <button id="dexBtn" data-act="dex">📖 도감</button>
+      <button id="restart" data-act="restart">↺ 처음부터</button>
+      <button id="snd" data-act="sound" aria-label="소리 켜기 끄기">🔊</button>
+      <button id="gear" data-act="parent" aria-label="보호자">⚙</button>
+    </span>
+  </header>
+  <main id="stage"></main>
+</div>
+<div id="modal" hidden></div>
+<div id="overlay" hidden></div>
+<script src="game.js"></script>
+</body>
+</html>
