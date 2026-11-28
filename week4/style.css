@@ -47,6 +47,8 @@ h1 { font-size: clamp(26px, 3.15vw, 38px); font-weight: 900; line-height: 1.28; 
 .cabinet .icon { color: #e3bc80; }
 .cabinet b { padding-left: 7px; border-left: 1px solid #706177; font-variant-numeric: tabular-nums; }
 .folder-top { display: flex; align-items: center; min-height: 40px; gap: 16px; }
+.replay { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 44px; padding: 4px 9px; background: transparent; color: #e5ddea; font-size: 15px; font-weight: 750; white-space: nowrap; border-radius: 9px; }
+.replay:hover { background: #ffffff12; }
 .folder-tab { display: flex; align-items: center; gap: 6px; background: var(--gold); color: #4a3529; align-self: stretch; padding: 8px 26px 7px 17px; font-size: 15px; font-weight: 800; clip-path: polygon(0 0, 88% 0, 100% 100%, 0 100%); border-radius: 13px 21px 0 0; }
 .folder-tab .icon { margin-right: 2px; }
 .folder-tab b { font-size: 18px; line-height: 1; }
@@ -153,7 +155,7 @@ legend { padding: 0 0 4px; font-size: 15px; font-weight: 750; color: #e4ddeb; }
 .success p { margin-top: 3px; color: #e7dfec; }
 .success .primary { flex: none; }
 .finale { background: #302e46; }
-.finale h2 { margin: 8px 0 16px; }
+.finale-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin: 4px 0 16px; }
 .archive-grid { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 11px; padding: 0; margin: 0; }
 .file { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 4px; width: 100%; min-height: 106px; padding: 10px 13px; border-radius: 9px; text-align: left; }
 .filed { background: #fbf3de; color: #3e3949; border-top: 4px solid var(--gold); }
@@ -209,6 +211,7 @@ dialog::backdrop { background: #101023ba; }
   .run { margin-left: 0; } .records .added { display: block; margin: 0; } .stamp-print .seal { font-size: 21px; }
 }
 @media (max-width: 410px) {
+  .lives span { display: none; } .replay { padding-inline: 4px; font-size: 14px; }
   .brand { font-size: 0; } .brand .icon { width: 30px; height: 30px; }
   .top-inner, .desk { padding-inline: 10px; } .dossier { padding: 12px; }
 }

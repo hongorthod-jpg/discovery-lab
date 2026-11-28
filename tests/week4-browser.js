@@ -57,7 +57,7 @@ async function gate(page) {
 async function checkLayout(page) {
   const layout = await page.evaluate(() => ({
     inner: innerWidth, width: document.documentElement.scrollWidth,
-    tooSmall: [...document.querySelectorAll('.stamp,.row-pick,.option,.run,.weeks a,.hint,.icon-button')]
+    tooSmall: [...document.querySelectorAll('.stamp,.row-pick,.option,.run,.weeks a,.hint,.icon-button,[data-act="replay"]')]
       .filter(e => e.getClientRects().length).filter(e => e.offsetHeight < 44 || e.offsetWidth < 44).map(e => e.outerHTML.slice(0, 80)),
     brokenImages: [...document.images].filter(img => img.complete && !img.naturalWidth).map(img => img.src)
   }));
@@ -171,8 +171,72 @@ for (const [width, height] of [[390, 844], [1024, 768]]) {
     assert(data.reports[1].experiments[0].resolvedByOutcome);
     assert(data.endedAt);
     assert.match(await text(page, '.parent'), /보고서 8[\s\S]*최초 도장 ‘아직 알 수 없다’[\s\S]*보고서 9[\s\S]*최초 도장 ‘믿을 수 있다’/);
+    await page.keyboard.press('Escape');
+    await checkLayout(page);
+    await act(page, 'replay');
+    await act(page, 'confirm-replay');
+    await page.reload();
+    assert.equal(await text(page, '.folder-tab b'), '01');
+    assert.equal(await text(page, '#file-count'), '0/9');
+    assert.equal(await page.locator('.lives .full').count(), 3);
+    await stamp(page, 'open');
+    await gate(page);
+    assert.equal(await page.locator('.log').count(), 1);
+    assert.match(await text(page, '.metrics'), /0\/3/);
+    const secondDownload = page.waitForEvent('download');
+    await act(page, 'download');
+    const latest = JSON.parse(await fs.readFile(await (await secondDownload).path(), 'utf8'));
+    assert.notEqual(latest.startedAt, data.startedAt);
+    assert.deepEqual(latest.reports.map(r => r.firstJudgment.choice), ['open']);
+    assert.equal(latest.summary.completed, 0);
+    assert(!JSON.stringify(latest).includes(data.startedAt));
   });
 }
+
+test('진행 중 다시 하기는 확인 뒤에만 현재 기록을 바꾸며 다른 탭의 보호자 화면도 갱신한다', async t => {
+  const p = await open(t, 320, 640);
+  await p.evaluate(keys => keys.forEach(key => localStorage.setItem(key, '그대로')), oldKeys);
+  await act(p, 'sound');
+  await stamp(p, 'trust'); await act(p, 'next');
+  await act(p, 'hint'); await stamp(p, 'open');
+  await runExperiment(p, [['light', '빨강'], ['temp', '높음']]);
+  const previous = await saved(p);
+  await act(p, 'replay');
+  await click(p, '#dialog button.plain-button');
+  assert.deepEqual(await saved(p), previous);
+  assert.equal(await p.locator('.records tbody tr').count(), 3);
+
+  const other = await p.context().newPage();
+  await other.goto(URL); await gate(other);
+  assert.equal(await other.locator('dialog .log').count(), 2);
+  await act(p, 'replay'); await act(p, 'confirm-replay');
+  await other.waitForFunction(() => !document.querySelector('dialog').open && document.querySelector('.folder-tab b').textContent === '01');
+  assert.equal(await other.locator('dialog .log').count(), 0);
+  await gate(other);
+  assert.equal(await other.locator('dialog .log').count(), 1);
+  await p.reload();
+  const latest = await saved(p);
+  assert.equal(latest.sound, false);
+  assert.deepEqual(latest.logs.map(l => l.id), [1]);
+  const log = latest.logs[0];
+  assert.deepEqual(log.records, log.initialRecords);
+  for (const key of ['attempts', 'experiments', 'counterexamples', 'hints']) assert.deepEqual(log[key], []);
+  assert(!JSON.stringify(latest).includes(previous.startedAt));
+  assert.deepEqual(await p.evaluate(keys => keys.map(k => localStorage.getItem(k)), oldKeys), oldKeys.map(() => '그대로'));
+});
+
+test('새 기록을 쓸 용량이 부족해도 새로고침으로 이전 기록이 돌아오지 않는다', async t => {
+  const p = await open(t);
+  await stamp(p, 'trust');
+  await p.evaluate(() => {
+    Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError'); };
+  });
+  await act(p, 'replay'); await act(p, 'confirm-replay');
+  assert.equal(await saved(p), null);
+  assert.equal(await text(p, '#file-count'), '0/9');
+  await p.reload();
+  assert.deepEqual((await saved(p)).logs[0].attempts, []);
+});
 
 test('작은 화면에서 오답·힌트·충전·반례와 단계별 새로고침을 거쳐 복구한다', async t => {
   const p = await open(t, 320, 640);
@@ -238,6 +302,10 @@ test('저장소 접근이 막힌 브라우저에서 심사와 보호자 내려�
   const file = await event;
   const data = JSON.parse(await fs.readFile(await file.path(), 'utf8'));
   assert.equal(data.summary.completed, 2);
+  await act(p, 'close'); await act(p, 'replay'); await act(p, 'confirm-replay');
+  assert.equal(await text(p, '#file-count'), '0/9');
+  await gate(p);
+  assert.equal(await p.locator('.log').count(), 1);
 });
 
 test('두 탭에서 같은 판정을 동시에 눌러도 한 번만 기록된다', async t => {

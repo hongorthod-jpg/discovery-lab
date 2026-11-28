@@ -25,13 +25,14 @@
       return true;
     } catch { storageOK = false; return false; }
   }
-  function save() {
+  function save(state = run) {
     try {
-      const raw = JSON.stringify(run);
+      const raw = JSON.stringify(state);
       localStorage.setItem(S.KEY, raw);
       stored = raw;
       storageOK = true;
-    } catch { storageOK = false; }
+      return true;
+    } catch { storageOK = false; return false; }
   }
   pull();
   if (stored === null && storageOK) save();
@@ -136,8 +137,9 @@
   function progress(log) {
     return `<div class="folder-top"><div class="folder-tab" tabindex="-1">${icon('paper')} 보고서 <b>${number(log.id)}</b><span> / ${number(total)}</span></div>
       <div class="progress" aria-hidden="true">${D.reports.map((r, i) => `<i class="${run.logs[i]?.completed ? 'done' : r.id === log.id ? 'here' : ''}"></i>`).join('')}</div>
-      <div class="lives" aria-label="남은 생명 ${log.lives}개"><span>남은 생명</span>${Array.from({ length: S.LIVES }, (_, i) =>
-        `<i class="${i < log.lives ? 'full' : ''}">${icon('heart')}</i>`).join('')}</div></div>`;
+      <div class="lives" role="img" aria-label="남은 생명 ${log.lives}개"><span>남은 생명</span>${Array.from({ length: S.LIVES }, (_, i) =>
+        `<i class="${i < log.lives ? 'full' : ''}">${icon('heart')}</i>`).join('')}</div>
+      <button class="replay" data-act="replay">${icon('replay')}다시 하기</button></div>`;
   }
 
   function sheet(r, log) {
@@ -211,7 +213,9 @@
     $('#sound').innerHTML = icon(run.sound ? 'sound' : 'mute');
     $('#sound').setAttribute('aria-label', run.sound ? '효과음 끄기' : '효과음 켜기');
     $('#sound').title = $('#sound').getAttribute('aria-label');
-    stage.innerHTML = run.view === 'archive' ? `<section class="finale"><h2 tabindex="-1" id="action-heading">${icon('archive')}연구 보고서 심사 완료!</h2>${archiveGrid()}</section>`
+    stage.innerHTML = run.view === 'archive' ? `<section class="finale"><div class="finale-heading">
+      <h2 tabindex="-1" id="action-heading">${icon('archive')}연구 보고서 심사 완료!</h2>
+      <button class="primary" data-act="replay">${icon('replay')}다시 하기</button></div>${archiveGrid()}</section>`
       : progress(log) + sheet(r, log) + tray(r, log);
     if (focus) stage.querySelector(focus)?.focus({ preventScroll: false });
   }
@@ -322,6 +326,27 @@
       case 'file': openFile(Number(button.dataset.id)); return;
       case 'parent': parentGate(); return;
       case 'download': download(); return;
+      case 'replay':
+        modal('보고서 1부터 다시 할까요?', '<p>다시 시작하면 지금까지 찍은 도장과 보호자 기록이 지워져요.</p><div class="parent-actions"><button class="plain-button" data-act="close">취소</button><button class="primary" data-act="confirm-replay">다시 시작</button></div>');
+        return;
+      case 'confirm-replay': {
+        const fresh = { ...S.newRun(), sound: run.sound };
+        if (!save(fresh)) {
+          // 쓰기 용량이 부족해도 다음에 이전 플레이가 복원되지 않게 한다.
+          try { localStorage.removeItem(S.KEY); stored = null; }
+          catch {
+            if (stored !== null) {
+              modal('이전 기록을 지울 수 없어요', '<p>브라우저에서 저장을 허용한 뒤 다시 시작해 주세요.</p>');
+              return;
+            }
+          }
+        }
+        run = fresh;
+        hintText = '';
+        dialog.close();
+        render('.folder-tab');
+        return;
+      }
       case 'delete':
         modal('4주차 기록을 지울까요?', '<p>이 기기의 4주차 보고서와 실험 기록이 모두 지워져요.</p><div class="parent-actions"><button class="plain-button" data-act="cancel-delete">취소</button><button class="danger" data-act="confirm-delete">기록 지우기</button></div>');
         return;
@@ -385,6 +410,7 @@
   function refreshFromStorage() {
     if (!pull()) return false;
     if (dialog.open) dialog.close();
+    dialog.replaceChildren();
     render();
     return true;
   }
@@ -397,7 +423,7 @@
     const button = event.target.closest('[data-act]');
     if (!button || button.disabled) return;
     const action = () => {
-      if (refreshFromStorage() || !button.isConnected) return;
+      if (refreshFromStorage() || !button.isConnected || (dialog.contains(button) && !dialog.open)) return;
       handle(button);
     };
     // 두 탭이 같은 기록에 동시에 도장을 찍더라도 이전 화면의 클릭을 재적용하지 않는다.
