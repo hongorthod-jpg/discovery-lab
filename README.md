@@ -5,8 +5,9 @@
 | 1주차 | 미지의 광석 (법칙 찾기) | https://hongorthod-jpg.github.io/discovery-lab/ |
 | 2주차 | 로봇 수리소 (고장 난 부품 찾기) | https://hongorthod-jpg.github.io/discovery-lab/week2/ |
 | 3주차 | 외계 식물 연구소 (가장 좋은 재배법 찾기) | https://hongorthod-jpg.github.io/discovery-lab/week3/ |
+| 4주차 | 수상한 연구 보고서 (실험 기록으로 주장 심사하기) | https://hongorthod-jpg.github.io/discovery-lab/week4/ |
 
-게임들은 화면 위의 링크로 오갈 수 있고, 기록은 주차별로 따로 저장됩니다. 아래는 1주차 설명이며, 2·3주차는 맨 아래에 있습니다.
+게임들은 화면 위의 링크로 오갈 수 있고, 기록은 주차별로 따로 저장됩니다. 아래는 1주차 설명이며, 2~4주차는 각 주차 제목 아래에 있습니다.
 
 광석이 언제 빛나는지, 실험해서 법칙을 찾는 게임입니다. 초등 저학년용이며 설치할 것이 없습니다.
 
@@ -77,3 +78,25 @@
 | `docs/WEEK03_ALIEN_GREENHOUSE.md` | 3주차 교육계획 및 개발 지시서 (기준 문서, 구현 메모 포함) |
 | `docs/WEEK03_ART_ASSETS.md` | 3주차 이미지 에셋 목록 |
 | `tests/week3.js` | 3주차 자동 점검 |
+
+## 4주차 — 수상한 연구 보고서
+
+심사관이 되어 몬스터 연구원들이 보내온 광석·로봇·식물 보고서 9개를 읽습니다. 한 보고서에는 연구원의 주장과 그 주장을 확인할 실험 기록이 함께 들어 있습니다.
+
+1. 기록으로 주장을 뒷받침할 수 있으면 **믿을 수 있다** 도장을 찍습니다.
+2. 주장과 어긋나는 결과가 있으면 **틀렸다** 도장을 찍고 해당 기록을 누릅니다.
+3. 다른 설명도 가능하면 **아직 알 수 없다**를 고릅니다. 직접 추가 실험을 한 뒤 도장을 다시 고릅니다. 증거가 더 필요하면 실험을 이어갈 수 있습니다.
+4. 심사를 마친 보고서는 **완료 문서함**에서 다시 볼 수 있습니다.
+
+온라인에서는 [4주차 게임](https://hongorthod-jpg.github.io/discovery-lab/week4/)을 열고, 오프라인에서는 압축을 푼 뒤 `week4/index.html`을 엽니다. 보호자 화면(⚙ → 덧셈)에서 첫 판정과 이후의 실험, 반례 선택, 힌트 사용을 보거나 JSON으로 내려받을 수 있습니다.
+
+| 파일 | 내용 |
+|---|---|
+| `week4/index.html`, `week4/style.css`, `week4/assets/` | 심사 화면과 연구원·연구 대상 그림 |
+| `week4/reports.js`, `week4/engine.js` | 보고서 데이터, 가능한 법칙과 기록에 근거한 판정 |
+| `week4/session.js`, `week4/game.js` | 심사 진행, 기록, 저장 및 보호자 화면 |
+| `docs/WEEK04_SUSPICIOUS_REPORTS.md` | 최종 개발 지시서와 구현 메모 |
+| `tests/week4.js` | Node.js 기본 기능으로 실행하는 판정·진행 검사 |
+| `tests/week4-browser.js` | Playwright Chromium을 이용한 화면·완주 검사 |
+
+개발 점검은 `node tests/week4.js`로 실행합니다. Playwright와 Chromium을 설치한 개발 환경에서는 `node tests/week4-browser.js`도 실행할 수 있습니다.

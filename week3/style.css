@@ -13,7 +13,7 @@ button:disabled { opacity: .4; cursor: default; }
 
 #app { max-width: 1100px; margin: 0 auto; }
 #top { display: flex; align-items: center; gap: 10px; padding: 8px 14px; color: #9fb4d8; }
-#wk { color: #cfe0ff; text-decoration: none; font-weight: 800; font-size: 15px; background: #ffffff1c; padding: 8px 12px; border-radius: 14px; white-space: nowrap; }
+#wk, #wk4 { color: #cfe0ff; text-decoration: none; font-weight: 800; font-size: 15px; background: #ffffff1c; padding: 8px 12px; border-radius: 14px; white-space: nowrap; }
 #brand { font-weight: 800; letter-spacing: 2px; font-size: 15px; }
 #tabs { flex: 1; display: flex; justify-content: center; gap: 6px; }
 .tab { padding: 4px 12px; border-radius: 14px; background: #ffffff14; font-weight: 800; font-size: 17px; color: #8493bd; }
@@ -144,3 +144,5 @@ button:disabled { opacity: .4; cursor: default; }
   .device { min-height: 250px; } .plant { width: 140px; height: 163px; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+
+@media (max-width: 720px) { #tools { flex-wrap: wrap; justify-content: flex-end; } }
