@@ -237,3 +237,14 @@ body.artBg .scene { min-height: 34vh; display: flex; align-items: flex-end; just
 .grp.locked .opt.sel:disabled { opacity: 1; }
 .card.base::before { content: "시작"; }
 @media (max-width: 640px) { .pair.big2 .card { width: 150px; font-size: 18px; } }
+
+/* 실험을 정하는 화면에서는 실험대를 작게 해서 '정했어!' 버튼이 한 화면에 들어오게 한다 */
+.lab.mini .bench { min-height: 200px; }
+.lab.mini .ore { width: 84px; height: 78px; }
+.lab.mini .ore.art { margin-bottom: 26px; }
+.lab.mini .lamp { transform: translateX(-50%) scale(.62); transform-origin: top; }
+.lab.mini .reactor { width: 170px; height: 170px; bottom: 62px; }
+.lab.mini .resTag { min-height: 30px; font-size: 20px; margin-top: 2px; }
+.lab.mini .opt { min-height: 56px; }
+.lab.mini .big { min-height: 60px; }
+.lab.mini .grp { padding: 8px 10px; }
