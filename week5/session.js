@@ -1,223 +1,284 @@
 const Week5Session = ((D, E, R) => {
   'use strict';
-  const KEY = 'discoveryLab.week5.v1', LIVES = 3, now = Date.now;
-  const mission = run => D.missions[run.logs.length - 1];
-  const current = run => run.logs[run.logs.length - 1];
-  const review = log => log.reviews[log.reviews.length - 1];
-  const planFor = item => D.plans.find(p => p.id === item.id);
+  const KEY = 'discoveryLab.week5.v2', LIVES = 3;
   const copy = value => JSON.parse(JSON.stringify(value));
-  function newReview(id, at) {
-    return { id, startedAt: at, stage: 'stamp', records: [], stamps: [], repairs: [], imagined: [], endedAt: null };
+  const current = run => run.logs.at(-1);
+  const mission = run => D.missions[current(run).id - 1];
+  const entry = run => current(run).entries.at(-1);
+  const journal = id => D.journals.find(book => book.id === id);
+  const proposal = id => D.proposals.find(plan => plan.id === id);
+  const sessionOrder = (m, run) => ({journal: run.order.journals, case: run.order.cases, review: run.order.proposals})[m.kind] || [m.id];
+  const elapsed = (at, start) => Math.max(0, at - start);
+  function newEntry(m, id, at) {
+    let initial = [], phase = 'team';
+    if (m.kind === 'journal') { initial = [journal(id).records[0]]; phase = 'journal'; }
+    if (m.kind === 'review') { initial = m.initial; phase = 'stamp'; }
+    if (m.kind === 'case') initial = D.cases.find(c => c.id === id).initial;
+    const records = copy(initial).map((r, i) => ({...r, source: m.kind === 'journal' ? 'journal' : 'prior', round: i + 1}));
+    return {id, startedAt: at, endedAt: null, phase, records, shownAt: at, selected: [], memo: [], notice: '', highlight: -1,
+      expeditions: [], submissions: [], guessOpenings: [], guess: null, locked: false, lastWrongAt: null,
+      resolvedAtTrip: null, conclusionAt: null, conclusionTrip: null, found: null, extraAfterSolved: 0,
+      noPassSuccess: false, sentWithAnswer: false, choices: [], stamps: [], prediction: {open: null, closed: null}, predictions: []};
   }
-  function newMission(m, run, at) {
-    return { id: m.id, startedAt: at, endedAt: null, phase: m.id === 4 ? 'review' : 'plan',
-      lives: LIVES, livesLost: 0, recharges: 0, plan: [], records: copy(m.initial), expeditions: [],
-      submissions: [], guessOpenings: [], memo: [], memoLog: [], hints: [], reviews: m.id === 4 ? [newReview(run.order[0], at)] : [],
-      guess: null, lastWrongAt: null, locked: false, extraAfterSolved: 0, resolvedDay: null, conclusionDay: null,
-      found: null, noPassSuccess: false, sentWithAnswer: false, notice: '', highlight: -1 };
+  function beginMission(run, m, at) {
+    run.logs.push({id: m.id, startedAt: at, endedAt: null, lives: LIVES, livesLost: 0, recharges: 0, lifeEvents: [],
+      hints: [], memoLog: [], entries: [newEntry(m, sessionOrder(m, run)[0], at)]});
   }
-  function newRun(previous, at = now()) {
-    const doors = { ...D.answers };
-    let order = D.plans.map(p => p.id);
-    if (previous) {
-      for (const m of D.missions.slice(0, 3)) doors[m.id] = R.pick(E.candidates(m, m.initial).filter(a => a !== previous.doors[m.id]));
-      const stamps = Object.fromEntries(D.plans.map(p => [p.id, E.planIsSufficient(D.missions[3], [], p.monsters)]));
-      order = R.pick(R.permutations(order).filter(ids => ids.every((id, i) => id !== previous.order[i]) &&
-        ids.some((id, i) => stamps[id] !== stamps[previous.order[i]])));
-    }
-    const run = { version: 1, id: at, startedAt: at, endedAt: null, sound: previous?.sound ?? true, doors, order, logs: [] };
-    run.logs.push(newMission(D.missions[0], run, at));
+  function nextOrder(ids, previous) {
+    return previous ? R.pick(R.permutations(ids).filter(order => order.every((id, i) => id !== previous[i]))) : ids;
+  }
+  function newRun(previous, at = Date.now()) {
+    const order = {journals: nextOrder(D.journals.map(b => b.id), previous?.order.journals),
+      cases: previous ? previous.order.cases.slice().reverse() : D.cases.map(c => c.id),
+      proposals: nextOrder(D.proposals.map(p => p.id), previous?.order.proposals)};
+    const run = {version: 2, id: at, startedAt: at, endedAt: null, sound: previous?.sound ?? true, logs: [], order};
+    beginMission(run, D.missions[0], at);
     return run;
   }
+  function newState(at = Date.now()) { return {version: 2, first: null, latest: newRun(null, at)}; }
+  function restart(state, at = Date.now()) {
+    if (!state.first) state.first = copy(state.latest);
+    state.latest = newRun(state.latest, at);
+    return state;
+  }
+  function clearNotice(e) { e.notice = ''; e.highlight = -1; }
+  function loseLife(run, reason, at) {
+    const log = current(run), e = entry(run);
+    log.lives--; log.livesLost++;
+    e.lastWrongAt = at;
+    log.lifeEvents.push({at, entryId: e.id, reason, lives: log.lives});
+  }
+  function refill(run, at = Date.now()) {
+    const log = current(run);
+    if (log.lives || entry(run).phase === 'success') return;
+    log.lives = LIVES; log.recharges++;
+    log.lifeEvents.push({at, entryId: entry(run).id, reason: 'refill', lives: LIVES});
+  }
   function select(run, id) {
-    const log = current(run), m = mission(run);
-    if (log.phase !== 'plan' || !m.monsters.includes(id)) return;
-    const index = log.plan.indexOf(id);
-    if (index >= 0) log.plan.splice(index, 1);
-    else if (!E.unvisited(m, log.records).includes(id)) { log.notice = '이미 다녀왔어요.'; return; }
-    else if (log.plan.length === m.slots) { log.notice = '명령 칸이 찼어요. 칸을 누르면 뺄 수 있어요.'; return; }
-    else log.plan.push(id);
-    log.notice = '';
+    const m = mission(run), e = entry(run);
+    if (e.phase !== 'team' || !m.monsters.includes(id)) return;
+    const index = e.selected.indexOf(id);
+    if (index >= 0) e.selected.splice(index, 1);
+    else { if (e.selected.length === 2) e.selected.shift(); e.selected.push(id); }
+    clearNotice(e);
+    if (e.selected.length === 2 && E.visited(e.records, e.selected)) e.notice = '이미 다녀온 팀이에요.';
   }
-  function observe(ids, answer, day) {
-    return E.pattern(ids, answer).map((open, i) => ({ day, monster: ids[i], open }));
-  }
-  function depart(run, at = now()) {
-    const log = current(run), m = mission(run);
-    if (log.phase !== 'plan' || !log.plan.length || log.plan.length > m.slots) return;
-    const ids = log.plan.slice(), day = log.expeditions.length + 1;
-    const before = E.candidates(m, log.records);
-    const decisiveByDesign = E.planIsSufficient(m, log.records, ids);
-    const rows = observe(ids, run.doors[m.id], day);
-    const noInformationMonsters = ids.filter(id => D.monsters[id].abilities.every(a => !before.includes(a)));
-    log.records.push(...rows);
-    const after = E.candidates(m, log.records);
-    const event = { at, day, monsters: ids, full: ids.length === m.slots, rows, before: before.length, after: after.length,
-      decisiveByDesign, resolvedByOutcome: before.length > 1 && after.length === 1, noInformationMonsters,
-      shownAt: at, decision: null };
-    log.expeditions.push(event);
-    if (after.length === 1 && log.resolvedDay === null) log.resolvedDay = day;
-    log.phase = 'decision'; log.plan = []; log.locked = false; log.guess = null; log.highlight = -1; log.notice = '';
+  function depart(run, at = Date.now()) {
+    const m = mission(run), e = entry(run), team = e.selected.slice();
+    if (e.phase !== 'team' || !E.validTeam(m.monsters, team)) return;
+    if (E.visited(e.records, team)) { e.notice = '이미 다녀온 팀이에요.'; return; }
+    const before = E.candidates(m, e.records), abilities = E.teamAbilities(team), split = E.split(m, e.records, team);
+    const open = m.kind === 'case' ? abilities.includes(D.settings.caseAnswers[e.id]) : E.adaptiveResult(m, e.records, team);
+    const round = e.expeditions.length + 1, row = {team, open, round, source: 'expedition'};
+    const after = E.candidates(m, [...e.records, row]);
+    const event = {at, shownAt: at, round, team, abilities, open, before, after, beforeCount: before.length, afterCount: after.length,
+      split, isInformative: E.isInformative(m, e.records, team), isDecisive: E.isDecisive(m, e.records, team),
+      sameAbilitiesAsEarlier: e.records.some(r => E.sameTeam(E.teamAbilities(r.team), abilities)), decision: null};
+    e.records.push(row); e.expeditions.push(event);
+    if (after.length === 1 && e.resolvedAtTrip === null) e.resolvedAtTrip = round;
+    e.selected = []; e.locked = false; e.guess = null; e.phase = 'decision'; e.shownAt = at; clearNotice(e);
     return event;
   }
-  function decide(log, choice, at) {
-    const last = log.expeditions.at(-1);
-    if (log.phase === 'decision' && last && !last.decision) {
-      last.decision = { choice, at, elapsedMs: Math.max(0, at - last.shownAt) };
-    }
+  function decide(e, choice, at) {
+    const last = e.expeditions.at(-1);
+    if (e.phase === 'decision' && last && !last.decision) last.decision = {choice, at, elapsedMs: elapsed(at, last.shownAt)};
   }
-  function another(run, at = now()) {
-    const log = current(run), m = mission(run);
-    if (log.phase !== 'decision' || !E.unvisited(m, log.records).length) return;
-    decide(log, 'another', at);
-    if (E.candidates(m, log.records).length === 1) log.extraAfterSolved++;
-    log.phase = 'plan'; log.plan = []; log.notice = ''; log.highlight = -1;
+  function another(run, at = Date.now()) {
+    const e = entry(run), m = mission(run);
+    if (e.phase !== 'decision' || !E.unvisited(m, e.records).length) return;
+    decide(e, 'another', at);
+    if (E.candidates(m, e.records).length === 1) e.extraAfterSolved++;
+    e.phase = 'team'; clearNotice(e);
   }
-  function openGuess(run, at = now()) {
-    const log = current(run);
-    if (!['plan', 'decision'].includes(log.phase) || !log.lives || log.guess ||
-        (log.locked && E.unvisited(mission(run), log.records).length)) return;
-    decide(log, 'guess', at);
-    log.guess = { openedAt: at, quickRetry: log.lastWrongAt !== null && at - log.lastWrongAt >= 0 && at - log.lastWrongAt <= 3000 };
-    log.guessOpenings.push({ ...log.guess });
-    return log.guess;
+  function memo(run, ability, at = Date.now()) {
+    const e = entry(run), m = mission(run);
+    if (e.phase === 'success' || !m.abilities.includes(ability)) return;
+    const marked = !e.memo.includes(ability);
+    if (marked) e.memo.push(ability); else e.memo.splice(e.memo.indexOf(ability), 1);
+    current(run).memoLog.push({at, entryId: e.id, ability, marked});
   }
-  function submit(run, ability, at = now()) {
-    const log = current(run), m = mission(run);
-    if (!log.guess || !log.lives || !m.abilities.includes(ability)) return;
-    const result = E.judge(m, log.records, ability);
-    const event = { ...log.guess, at, day: log.expeditions.length, ability, ...result };
-    log.submissions.push(event); log.guess = null; log.highlight = result.row;
-    if (result.outcome === 'success') {
-      log.phase = 'success'; log.endedAt = at; log.found = ability; log.conclusionDay = event.day;
-      log.noPassSuccess = log.records.every(r => !r.open);
-      log.sentWithAnswer = log.expeditions.some(e => e.rows.some(r => D.monsters[r.monster].abilities.includes(ability)));
-      log.notice = '';
+  function finish(run, at) {
+    const e = entry(run), log = current(run);
+    e.phase = 'success'; e.endedAt = at; e.guess = null; clearNotice(e);
+    if (log.entries.length === sessionOrder(mission(run), run).length) log.endedAt = at;
+  }
+  function journalChoice(e, choice, outcome, count, at, ability) {
+    const event = {choice, outcome, candidateCount: count, round: e.records.length, at, elapsedMs: elapsed(at, e.shownAt)};
+    if (ability) { event.ability = ability; event.correct = outcome === 'correct'; }
+    e.choices.push(event);
+    return event;
+  }
+  function unknown(run, at = Date.now()) {
+    const e = entry(run), m = mission(run);
+    if (e.phase !== 'journal' || !current(run).lives || e.guess) return;
+    const count = E.candidates(m, e.records).length;
+    const event = journalChoice(e, 'unknown', count === 1 ? 'late' : 'correct', count, at);
+    if (count === 1) {
+      loseLife(run, 'late', at); e.notice = '지금 기록만으로도 알 수 있어요.';
     } else {
-      log.lives--; log.livesLost++; log.lastWrongAt = at;
-      log.locked = result.outcome === 'insufficient' && E.unvisited(m, log.records).length > 0;
-      if (result.outcome === 'insufficient') log.notice = '증거 부족. 기록에 맞는 능력이 아직 ' + result.count + '개예요.';
-      else {
-        const row = log.records[result.row], name = D.abilities[ability].name;
-        log.notice = '기록과 안 맞아요. ' + D.monsters[row.monster].name + '의 기록을 봐요. ' +
-          (row.open ? name + ' 능력이 없어도 문이 열렸어요.' : name + ' 능력이 있는데 문이 안 열렸어요.');
+      const nextRow = journal(e.id).records[e.records.length];
+      if (!nextRow) throw new Error('일지가 끝나도 답이 정해지지 않았습니다.');
+      e.records.push({...copy(nextRow), source: 'journal', round: e.records.length + 1});
+      e.shownAt = at; clearNotice(e);
+    }
+    return event;
+  }
+  function openGuess(run, at = Date.now()) {
+    const e = entry(run), m = mission(run);
+    if (!['team','decision','journal'].includes(e.phase) || !current(run).lives || e.guess || e.locked) return;
+    decide(e, 'guess', at);
+    const quickRetry = e.lastWrongAt !== null && at >= e.lastWrongAt && at - e.lastWrongAt <= 3000;
+    const attempt = {openedAt: at, quickRetry};
+    e.guessOpenings.push({...attempt});
+    if (e.phase === 'journal') {
+      const count = E.candidates(m, e.records).length;
+      if (count > 1) {
+        journalChoice(e, 'guess', 'early', count, at); loseLife(run, 'early', at);
+        e.notice = '기록에 맞는 능력이 아직 ' + count + '개예요.'; return;
       }
     }
-    return event;
+    e.guess = attempt;
+    return attempt;
   }
-  function refill(run) {
-    const log = current(run);
-    if (!log.lives) { log.lives = LIVES; log.recharges++; }
+  function conflictMessage(row, ability) {
+    const name = row.team.map(id => D.monsters[id].name).join('+');
+    return name + ' 팀에는 ' + D.abilities[ability].name + (row.open ? ' 능력이 없는데 열렸어요.' : ' 능력이 있는데 안 열렸어요.');
   }
-  function recordsFor(log) { return log.id === 4 ? review(log).records : log.records; }
-  function memo(run, ability, at = now()) {
-    const log = current(run), m = mission(run);
-    if (log.endedAt || !m.abilities.includes(ability)) return;
-    const crossed = !log.memo.includes(ability);
-    log.memo = crossed ? [...log.memo, ability] : log.memo.filter(a => a !== ability);
-    const possible = E.candidates(m, recordsFor(log));
-    log.memoLog.push({ at, planId: log.id === 4 ? review(log).id : null, ability, crossed,
-      agreesWithEvidence: crossed === !possible.includes(ability) });
-  }
-  function hint(run, at = now()) {
-    const m = mission(run), log = current(run);
-    if (log.endedAt) return;
-    const level = Math.min(3, log.hints.length + 1), rows = recordsFor(log);
-    const h = { at, level, row: -1, suggested: null, text: '', planId: m.id === 4 ? review(log).id : null };
-    if (m.id === 4) h.text = ['문을 여는 능력이 헤엄이라고 상상해 봐요. 누구 앞에서 문이 열릴까요?',
-      '능력을 골라 상상 원정을 해 봐요.', '두 능력이 똑같은 결과를 만들면, 어느 쪽인지 구별할 수 없어요.'][level - 1];
-    else if (level === 1) {
-      if (rows.length) {
-        const open = rows.findIndex(r => r.open);
-        h.row = open < 0 ? 0 : open;
-        h.text = open < 0 ? '이 몬스터의 능력이 답일 수 있을까요?' : m.id === 1 ? '이 몬스터는 어떤 능력이 있나요?' : '이 몬스터의 두 능력 중 어느 쪽일까요?';
-      } else h.text = m.id === 1 ? '두 마리만 보내도 세 능력을 다 알 수 있을까요?' : '능력이 두 개라면, 문이 열려도 어느 능력 덕분인지 알 수 있을까요?';
-    } else if (level === 2) h.text = '같은 능력을 가진 다른 몬스터와 비교해 보면 어떨까요?';
-    else {
-      h.suggested = E.recommend(m, rows);
-      h.text = h.suggested ? D.monsters[h.suggested].name + '의 원정은 어떨까요?' : '모두 다녀왔어요. 기록을 살펴봐요.';
-    }
-    log.hints.push(h); log.highlight = h.row; return h;
-  }
-  function imagine(run, ability, at = now()) {
-    const m = mission(run), log = current(run);
-    if (m.id !== 4 || !m.abilities.includes(ability) || log.hints.length < 2 || review(log).stage !== 'stamp') return;
-    const item = review(log), event = { at, ability, pattern: E.pattern(planFor(item).monsters, ability) };
-    item.imagined.push(event); return event;
-  }
-  function stamp(run, choice, at = now()) {
-    const log = current(run), m = mission(run);
-    if (m.id !== 4 || !log.lives || !['yes', 'no'].includes(choice)) return;
-    const item = review(log), plan = planFor(item);
-    if (item.stage !== 'stamp') return;
-    const expected = E.planIsSufficient(m, m.initial, plan.monsters) ? 'yes' : 'no';
-    const event = { at, choice, expected, correct: choice === expected, elapsedMs: Math.max(0, at - item.startedAt) };
-    item.stamps.push(event);
-    if (!event.correct) {
-      log.lives--; log.livesLost++;
-      log.notice = '다시 생각해 볼까? 문을 여는 능력이 하나씩이라고 상상해 봐요.';
+  function submit(run, ability, at = Date.now()) {
+    const e = entry(run), m = mission(run);
+    if (!e.guess || !current(run).lives || !m.abilities.includes(ability)) return;
+    const result = E.judge(m, e.records, ability);
+    const event = {...e.guess, at, ability, round: e.expeditions.length, candidateCount: result.count, ...result};
+    e.submissions.push(event); e.guess = null;
+    if (m.kind === 'journal') journalChoice(e, 'guess', result.outcome === 'success' ? 'correct' : 'conflict', result.count, at, ability);
+    if (result.outcome === 'success') {
+      e.conclusionAt = at; e.conclusionTrip = e.expeditions.length; e.found = ability;
+      e.noPassSuccess = e.records.every(r => !r.open);
+      e.sentWithAnswer = e.expeditions.some(r => r.abilities.includes(ability));
+      finish(run, at);
     } else {
-      item.records = observe(plan.monsters, D.demoAnswers[item.id], 1);
-      item.stage = expected === 'yes' ? 'done' : 'repair';
-      if (item.stage === 'done') item.endedAt = at;
-      log.notice = '';
+      loseLife(run, result.outcome, at); e.highlight = result.row;
+      if (result.outcome === 'insufficient') {
+        e.locked = true; e.notice = '기록에 맞는 능력이 아직 ' + result.count + '개예요. 새 원정을 보내 봐요.';
+      } else e.notice = '기록과 안 맞아요. ' + conflictMessage(e.records[result.row], ability);
     }
     return event;
   }
-  function repair(run, id, at = now()) {
-    const log = current(run), m = mission(run);
-    if (m.id !== 4) return;
-    const item = review(log);
-    if (item.stage !== 'repair' || !E.unvisited(m, item.records).includes(id)) return;
-    const sufficient = E.planIsSufficient(m, item.records, [id]);
-    const [row] = observe([id], D.demoAnswers[item.id], 2 + item.repairs.length);
-    item.records.push(row);
-    const after = E.candidates(m, item.records).length;
-    const event = { at, monster: id, sufficient, open: row.open, after };
-    item.repairs.push(event);
-    if (after === 1) { item.stage = 'done'; item.endedAt = at; }
+  function hint(run, at = Date.now()) {
+    const m = mission(run), e = entry(run), log = current(run);
+    const max = m.id === 6 ? 0 : ['journal','review'].includes(m.kind) ? 2 : 3;
+    if (e.phase === 'success' || log.hints.length >= max) return;
+    const level = log.hints.length + 1, h = {at, level, entryId: e.id, round: e.records.length, row: -1};
+    if (m.kind === 'journal') h.text = ['이번 기록으로 지울 수 있는 능력이 있나요?', '남은 능력이 하나뿐이면, 직접 보지 않았어도 알 수 있어요.'][level - 1];
+    else if (m.kind === 'review') h.text = ['남은 두 능력 힘과 불이 이 팀에 각각 있나요?', '두 능력을 다 가진 팀은 언제나 열려요.'][level - 1];
+    else if (level === 1) {
+      const last = e.records.at(-1); h.row = e.records.length - 1;
+      h.text = last ? (last.open ? '이 팀의 능력 중 어느 것일 수 있을까요?' : '이 팀이 못 열었으면 지울 수 있는 능력은?') : '팀이 열려도, 두 마리 중 누구 덕분인지는 몰라요.';
+    } else if (level === 2) h.text = '능력이 많은 팀은 거의 늘 열려요. 남은 능력 중 일부만 가진 팀을 찾아봐요.';
+    else {
+      h.suggested = E.recommend(m, e.records);
+      h.text = h.suggested ? h.suggested.map(id => D.monsters[id].name).join(' + ') + ' 팀은 어떨까요?' : '모든 팀이 다녀왔어요. 기록을 살펴봐요.';
+    }
+    log.hints.push(h); e.highlight = h.row;
+    return h;
+  }
+  function demonstrate(run, at) {
+    const e = entry(run), team = proposal(e.id).team.slice();
+    const open = E.teamAbilities(team).includes(D.settings.demoAbility);
+    e.records.push({team, open, source: 'demo', round: 1});
+    finish(run, at);
+  }
+  function stamp(run, choice, at = Date.now()) {
+    const e = entry(run), m = mission(run);
+    if (e.phase !== 'stamp' || !current(run).lives || !['yes','no'].includes(choice)) return;
+    const plan = proposal(e.id), expected = E.isDecisive(m, e.records, plan.team) ? 'yes' : 'no';
+    const event = {at, choice, expected, correct: choice === expected, elapsedMs: elapsed(at, e.startedAt)};
+    e.stamps.push(event);
+    if (!event.correct) {
+      loseLife(run, 'stamp', at); e.notice = '남은 능력 두 개가 이 팀에 각각 있는지 살펴봐요.';
+    } else if (plan.prediction) { e.phase = 'prediction'; clearNotice(e); }
+    else demonstrate(run, at);
     return event;
   }
-  function next(run, at = now()) {
-    if (run.endedAt) return;
-    const log = current(run);
-    if (log.id < 4 && log.phase === 'success') run.logs.push(newMission(D.missions[log.id], run, at));
-    if (log.id === 4 && review(log).stage === 'done') {
-      if (log.reviews.length === D.plans.length) { log.endedAt = at; run.endedAt = at; }
-      else { log.reviews.push(newReview(run.order[log.reviews.length], at)); log.memo = []; log.notice = ''; log.highlight = -1; }
-    }
+  function predict(run, branch, ability) {
+    const e = entry(run);
+    if (e.phase !== 'prediction' || !['open','closed'].includes(branch) || !mission(run).abilities.includes(ability)) return;
+    e.prediction[branch] = ability; clearNotice(e);
+  }
+  function checkPrediction(run, at = Date.now()) {
+    const e = entry(run), m = mission(run);
+    if (e.phase !== 'prediction' || !e.prediction.open || !e.prediction.closed) return;
+    const team = proposal(e.id).team;
+    const matches = (ability, open) => E.candidates(m, [...e.records, {team, open}]).includes(ability);
+    const openCorrect = matches(e.prediction.open, true), closedCorrect = matches(e.prediction.closed, false);
+    const event = {...e.prediction, at, openCorrect, closedCorrect, correct: openCorrect && closedCorrect};
+    e.predictions.push(event);
+    if (event.correct) demonstrate(run, at); else e.notice = '다시 생각해 볼까요?';
+    return event;
+  }
+  function next(run, at = Date.now()) {
+    if (run.endedAt !== null || entry(run).phase !== 'success') return;
+    const m = mission(run), log = current(run), order = sessionOrder(m, run);
+    if (log.entries.length < order.length) log.entries.push(newEntry(m, order[log.entries.length], at));
+    else if (m.id < D.missions.length) beginMission(run, D.missions[m.id], at);
+    else run.endedAt = at;
+  }
+  function countChoices(e) {
+    const counts = {early: 0, correct: 0, late: 0, conflict: 0};
+    for (const choice of e.choices) counts[choice.outcome]++;
+    return counts;
   }
   function summary(run) {
-    const logs = run.logs, reviews = logs.find(l => l.id === 4)?.reviews || [];
-    const firstStamps = { yes: { total: 0, correct: 0 }, no: { total: 0, correct: 0 } };
-    for (const p of D.plans) firstStamps[E.planIsSufficient(D.missions[3], [], p.monsters) ? 'yes' : 'no'].total++;
-    for (const item of reviews) { const s = item.stamps[0]; if (s?.correct) firstStamps[s.expected].correct++; }
-    const firstRight = l => l.id === 4 ? l.reviews.every(r => r.stamps[0]?.correct) : l.submissions[0]?.outcome === 'success';
-    return { completed: logs.filter(l => l.endedAt).length, withoutHints: logs.filter(l => l.endedAt && !l.hints.length).length,
-      firstSubmissionSuccess: logs.filter(l => l.id < 4 && firstRight(l)).length,
-      firstCorrectCompleted: logs.filter(l => l.endedAt && firstRight(l)).length,
-      extraAfterSolved: logs.reduce((n, l) => n + l.extraAfterSolved, 0), noPassSuccess: logs.some(l => l.noPassSuccess), firstStamps };
+    const logs = run.logs, journalCounts = {early: 0, correct: 0, late: 0, conflict: 0};
+    const firstStamps = {yes: {correct: 0, total: 0}, no: {correct: 0, total: 0}};
+    const review = D.missions.find(m => m.kind === 'review');
+    for (const p of D.proposals) firstStamps[E.isDecisive(review, review.initial, p.team) ? 'yes' : 'no'].total++;
+    const expeditionsByMission = {}, decisiveTeams = {chosen: 0, total: 0};
+    let extraAfterSolved = 0, firstPrediction = null;
+    for (const log of logs) {
+      const trips = log.entries.flatMap(e => e.expeditions);
+      expeditionsByMission[log.id] = trips.length;
+      if (log.id === 4) { decisiveTeams.chosen = trips.filter(t => t.isDecisive).length; decisiveTeams.total = trips.length; }
+      for (const e of log.entries) {
+        extraAfterSolved += e.extraAfterSolved;
+        for (const choice of e.choices) journalCounts[choice.outcome]++;
+        if (e.stamps[0]?.correct) firstStamps[e.stamps[0].expected].correct++;
+        if (e.predictions.length) firstPrediction = {...e.predictions[0]};
+      }
+    }
+    function firstRight(log) {
+      return log.entries.every(e => {
+        if (log.id === 3) return e.records.every((_, i) => e.choices.find(c => c.round === i + 1)?.outcome === 'correct');
+        if (log.id === 5) return e.stamps[0]?.correct;
+        return e.submissions[0]?.outcome === 'success';
+      });
+    }
+    const complete = logs.filter(l => l.endedAt !== null);
+    return {completed: complete.length, expeditionsByMission, extraAfterSolved, journalCounts, decisiveTeams, firstStamps, firstPrediction,
+      withoutHints: complete.filter(l => l.id !== 6 && !l.hints.length).length,
+      legendCompleted: complete.some(l => l.id === 6), firstCorrectCompleted: complete.filter(firstRight).length};
   }
   function exportRun(run) {
     const missions = copy(run.logs);
     for (const log of missions) {
-      log.days = log.expeditions.length;
-      for (const item of log.reviews) {
-        const plan = planFor(item);
-        item.monsters = plan.monsters.slice();
-        item.captain = D.authors[plan.author];
-        item.firstStamp = item.stamps[0] || null;
-        item.finalStamp = item.stamps.find(e => e.correct)?.choice || null;
-        item.stampCount = item.stamps.length;
+      for (const e of log.entries) {
+        if (log.id === 3) e.choiceCounts = countChoices(e);
+        else if (log.id === 5) {
+          const p = proposal(e.id);
+          e.captain = D.authors[p.author]; e.proposedTeam = p.team.slice(); e.stampCount = e.stamps.length;
+          e.firstStamp = e.stamps[0] || null; e.firstPrediction = e.predictions[0] || null;
+        } else e.expeditionCount = e.expeditions.length;
       }
     }
-    return { week: 5, version: 1, exportedAt: now(), startedAt: run.startedAt, endedAt: run.endedAt,
-      abilities: Object.fromEntries(Object.entries(D.abilities).map(([id,a]) => [id,a.name])),
-      monsters: Object.fromEntries(Object.entries(D.monsters).map(([id,m]) => [id,m.name])),
-      summary: summary(run), missions };
+    return {startedAt: run.startedAt, endedAt: run.endedAt, order: copy(run.order), missions, summary: summary(run)};
   }
-  return { KEY, LIVES, mission, current, review, planFor, newRun, select, depart, another, openGuess, submit, refill, recordsFor,
-    memo, hint, imagine, stamp, repair, next, summary, exportRun };
+  function exportState(state) {
+    return {week: 5, version: 2, exportedAt: Date.now(), first: exportRun(state.first || state.latest), latest: exportRun(state.latest),
+      abilities: Object.fromEntries(Object.entries(D.abilities).map(([id, a]) => [id, a.name])),
+      monsters: Object.fromEntries(Object.entries(D.monsters).map(([id, m]) => [id, m.name]))};
+  }
+  return {KEY, LIVES, current, mission, entry, journal, proposal, sessionOrder, newRun, newState, restart, select, depart,
+    another, openGuess, submit, unknown, stamp, predict, checkPrediction, memo, hint, refill, next, countChoices, summary, exportState};
 })(typeof module === 'undefined' ? Week5Data : require('./missions.js'),
    typeof module === 'undefined' ? Week5Engine : require('./engine.js'),
    typeof module === 'undefined' ? DiscoveryReplay : require('../replay.js'));

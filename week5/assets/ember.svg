@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 140" role="img" aria-labelledby="title">
+  <title id="title">불씨</title>
+  <defs>
+    <linearGradient id="skin" x1=".2" y1="0" x2=".75" y2="1"><stop stop-color="#ffce96"/><stop offset=".48" stop-color="#ed9979"/><stop offset="1" stop-color="#c57683"/></linearGradient>
+    <linearGradient id="plume" x1=".3" y1="0" x2=".6" y2="1"><stop stop-color="#fff2ac"/><stop offset=".5" stop-color="#ffc47d"/><stop offset="1" stop-color="#ec9477"/></linearGradient>
+    <linearGradient id="husk" x1=".25" y1="0" x2=".75" y2="1"><stop stop-color="#c29696"/><stop offset="1" stop-color="#907389"/></linearGradient>
+    <linearGradient id="belly" x1=".4" y1="0" x2=".55" y2="1"><stop stop-color="#fff3c8"/><stop offset="1" stop-color="#f2c5a7"/></linearGradient>
+  </defs>
+  <ellipse cx="90" cy="126" rx="54" ry="6" fill="#2c264a" opacity=".16"/>
+  <g fill="url(#skin)" stroke="#604457" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <!-- A warm little seedling nestled in the split husk of its ember. -->
+    <path d="M68 107c-7 5-11 11-10 15 3 5 13 4 20-1l4-9m19-4c0 8 4 15 11 16 7 0 10-3 8-8l-6-9" fill="url(#husk)"/>
+    <path d="M50 76c-7-2-15 2-17 8-2 5 1 14 5 16 3 2 8 1 13-3m80-24c7-4 15-2 18 2 4 6 2 13-1 18-3 3-9 4-14 1" fill="url(#husk)"/>
+    <path d="M73 55c-7-10-6-21-1-28 1 7 5 10 9 11 2-12 7-21 19-27-4 9-6 17-1 24 3-2 6-6 8-9 5 12 3 22-5 29z" fill="url(#plume)"/>
+    <path d="M82 49c1-7 5-11 8-15 0 6 2 11 6 13" fill="none" stroke="#fff0b3" stroke-width="2.5"/>
+    <path d="M44 81c0-18 13-30 28-35 9-3 16-1 24-4 14-6 28 0 37 12 11 15 11 35 2 48-9 14-25 20-44 20-23 0-44-11-48-28-2-5-1-9 1-13z"/>
+    <path d="M46 86c6 1 9 5 14 9 7 5 14 6 22 5-2 9-8 14-16 15-10-5-17-14-20-29zm87-5c-5 3-9 7-12 13-4 6-11 10-17 12 5 4 12 5 18 3 8-7 13-17 11-28z" fill="url(#husk)" stroke="none"/>
+    <path d="M58 88c5-8 12-10 21-8 9 2 16 2 24-1 12-4 23-3 24 6 2 14-15 28-31 30-18 3-35-3-39-15-2-5-1-9 1-12z" fill="url(#belly)" stroke="none"/>
+    <path d="M58 63q8-10 19-12" fill="none" stroke="#ffe1ac" stroke-width="3.6"/>
+    <path d="M109 50l6 4-2 6m-48 48 4 2m48-8 5-5" fill="none" stroke="#da9a8c" stroke-width="2.2"/>
+    <g fill="#df9193" stroke="none"><ellipse cx="58" cy="82" rx="5.5" ry="2.8"/><ellipse cx="120" cy="77" rx="5.5" ry="2.8"/></g>
+    <g fill="#604457" stroke="none"><ellipse cx="67" cy="75" rx="4.5" ry="6.2"/><ellipse cx="111" cy="71" rx="4.5" ry="6.2"/></g>
+    <g fill="#fff9e9" stroke="none"><circle cx="65.9" cy="72.8" r="1.45"/><circle cx="109.9" cy="68.8" r="1.45"/></g>
+    <path d="M82 81q5 5 11-1" fill="none" stroke-width="2.5"/>
+    <path d="M76 101l4 3 3-2m11 0 4 2 4-3" fill="none" stroke="#e2b49b" stroke-width="2"/>
+  </g>
+</svg>
